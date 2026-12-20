@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
@@ -28,6 +29,10 @@ export default function BlogPost() {
 
   useEffect(() => {
     loadPost();
+
+    return () => {
+      setPost(null);
+    };
   }, [slug]);
 
   /*
@@ -37,135 +42,44 @@ export default function BlogPost() {
     if (!post) return;
 
     const origin = window.location.origin;
-    const defaultUrl =
-      `${origin}/blog/${post.slug}`;
+    const defaultUrl = `${origin}/blog/${post.slug}`;
+    const canonicalUrl = post.canonical_url || defaultUrl;
 
-    const canonicalUrl =
-      post.canonical_url ||
-      defaultUrl;
-
-    const title =
-      post.seo_title ||
-      post.title ||
-      'ValueDam Blog';
-
-    const description =
-      post.meta_description ||
-      post.excerpt ||
-      '';
-
-    const image =
-      post.social_image ||
-      post.featured_image ||
-      '';
+    const title = post.seo_title || post.title || 'Valuedam Blog';
+    const description = post.meta_description || post.excerpt || '';
+    const image = post.social_image || post.featured_image || '';
 
     document.title = title;
 
-    setMetaTag(
-      'name',
-      'description',
-      description
-    );
-
-    setMetaTag(
-      'name',
-      'keywords',
-      post.focus_keyword || ''
-    );
-
+    setMetaTag('name', 'description', description);
+    setMetaTag('name', 'keywords', post.focus_keyword || '');
     setCanonical(canonicalUrl);
 
-    setMetaTag(
-      'property',
-      'og:type',
-      'article'
-    );
-
-    setMetaTag(
-      'property',
-      'og:title',
-      title
-    );
-
-    setMetaTag(
-      'property',
-      'og:description',
-      description
-    );
-
-    setMetaTag(
-      'property',
-      'og:url',
-      canonicalUrl
-    );
+    setMetaTag('property', 'og:type', 'article');
+    setMetaTag('property', 'og:title', title);
+    setMetaTag('property', 'og:description', description);
+    setMetaTag('property', 'og:url', canonicalUrl);
+    setMetaTag('property', 'og:site_name', 'Valuedam Network');
 
     if (image) {
-      setMetaTag(
-        'property',
-        'og:image',
-        image
-      );
+      setMetaTag('property', 'og:image', image);
     }
 
-    setMetaTag(
-      'property',
-      'og:site_name',
-      'ValueDam Network'
-    );
-
-    setMetaTag(
-      'name',
-      'twitter:card',
-      image
-        ? 'summary_large_image'
-        : 'summary'
-    );
-
-    setMetaTag(
-      'name',
-      'twitter:title',
-      title
-    );
-
-    setMetaTag(
-      'name',
-      'twitter:description',
-      description
-    );
+    setMetaTag('name', 'twitter:card', image ? 'summary_large_image' : 'summary');
+    setMetaTag('name', 'twitter:title', title);
+    setMetaTag('name', 'twitter:description', description);
 
     if (image) {
-      setMetaTag(
-        'name',
-        'twitter:image',
-        image
-      );
+      setMetaTag('name', 'twitter:image', image);
     }
 
-    setMetaTag(
-      'property',
-      'article:published_time',
-      post.published_at || ''
-    );
-
-    setMetaTag(
-      'property',
-      'article:modified_time',
-      post.updated_at ||
-        post.published_at ||
-        ''
-    );
+    setMetaTag('property', 'article:published_time', post.published_at || '');
+    setMetaTag('property', 'article:modified_time', post.updated_at || post.published_at || '');
 
     if (post.category) {
-      setMetaTag(
-        'property',
-        'article:section',
-        post.category
-      );
+      setMetaTag('property', 'article:section', post.category);
     }
 
-    /*
-     * ARTICLE STRUCTURED DATA
-     */
     const articleSchema = {
       '@context': 'https://schema.org',
       '@type': 'Article',
@@ -174,51 +88,24 @@ export default function BlogPost() {
       url: canonicalUrl,
       mainEntityOfPage: {
         '@type': 'WebPage',
-        '@id': canonicalUrl
+        '@id': canonicalUrl,
       },
       publisher: {
         '@type': 'Organization',
-        name: 'ValueDam Network',
-        url: origin
-      }
+        name: 'Valuedam Network',
+        url: origin,
+      },
+      image: image ? [image] : undefined,
+      datePublished: post.published_at || undefined,
+      dateModified: post.updated_at || undefined,
+      author: {
+        '@type': post.author ? 'Person' : 'Organization',
+        name: post.author || 'Valuedam Network',
+      },
     };
 
-    if (image) {
-      articleSchema.image = [
-        image
-      ];
-    }
+    setStructuredData('valuedam-blog-article-schema', articleSchema);
 
-    if (post.published_at) {
-      articleSchema.datePublished =
-        post.published_at;
-    }
-
-    if (post.updated_at) {
-      articleSchema.dateModified =
-        post.updated_at;
-    }
-
-    if (post.author) {
-      articleSchema.author = {
-        '@type': 'Person',
-        name: post.author
-      };
-    } else {
-      articleSchema.author = {
-        '@type': 'Organization',
-        name: 'ValueDam Network'
-      };
-    }
-
-    setStructuredData(
-      'valuedam-blog-article-schema',
-      articleSchema
-    );
-
-    /*
-     * BREADCRUMB STRUCTURED DATA
-     */
     const breadcrumbSchema = {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
@@ -227,114 +114,48 @@ export default function BlogPost() {
           '@type': 'ListItem',
           position: 1,
           name: 'Home',
-          item: origin
+          item: origin,
         },
         {
           '@type': 'ListItem',
           position: 2,
           name: 'Blog',
-          item: `${origin}/blog`
+          item: `${origin}/blog`,
         },
         {
           '@type': 'ListItem',
           position: 3,
           name: post.title,
-          item: canonicalUrl
-        }
-      ]
+          item: canonicalUrl,
+        },
+      ],
     };
 
-    setStructuredData(
-      'valuedam-blog-breadcrumb-schema',
-      breadcrumbSchema
-    );
+    setStructuredData('valuedam-blog-breadcrumb-schema', breadcrumbSchema);
 
     return () => {
-      removeMetaTag(
-        'name',
-        'description'
-      );
+      [
+        ['name', 'description'],
+        ['name', 'keywords'],
+        ['property', 'og:type'],
+        ['property', 'og:title'],
+        ['property', 'og:description'],
+        ['property', 'og:url'],
+        ['property', 'og:image'],
+        ['property', 'og:site_name'],
+        ['property', 'article:published_time'],
+        ['property', 'article:modified_time'],
+        ['property', 'article:section'],
+        ['name', 'twitter:card'],
+        ['name', 'twitter:title'],
+        ['name', 'twitter:description'],
+        ['name', 'twitter:image'],
+      ].forEach(([attribute, key]) => removeMetaTag(attribute, key));
 
-      removeMetaTag(
-        'name',
-        'keywords'
-      );
+      removeStructuredData('valuedam-blog-article-schema');
+      removeStructuredData('valuedam-blog-breadcrumb-schema');
 
-      removeMetaTag(
-        'property',
-        'og:type'
-      );
-
-      removeMetaTag(
-        'property',
-        'og:title'
-      );
-
-      removeMetaTag(
-        'property',
-        'og:description'
-      );
-
-      removeMetaTag(
-        'property',
-        'og:url'
-      );
-
-      removeMetaTag(
-        'property',
-        'og:image'
-      );
-
-      removeMetaTag(
-        'property',
-        'og:site_name'
-      );
-
-      removeMetaTag(
-        'property',
-        'article:published_time'
-      );
-
-      removeMetaTag(
-        'property',
-        'article:modified_time'
-      );
-
-      removeMetaTag(
-        'property',
-        'article:section'
-      );
-
-      removeMetaTag(
-        'name',
-        'twitter:card'
-      );
-
-      removeMetaTag(
-        'name',
-        'twitter:title'
-      );
-
-      removeMetaTag(
-        'name',
-        'twitter:description'
-      );
-
-      removeMetaTag(
-        'name',
-        'twitter:image'
-      );
-
-      removeStructuredData(
-        'valuedam-blog-article-schema'
-      );
-
-      removeStructuredData(
-        'valuedam-blog-breadcrumb-schema'
-      );
-
-      document.title =
-        'ValueDam Network';
+      document.title = 'Valuedam Network';
     };
   }, [post]);
 
@@ -342,6 +163,11 @@ export default function BlogPost() {
     setLoading(true);
     setNotFound(false);
     setCopied(false);
+    setPost(null);
+    setRelatedPosts([]);
+    setPreviousPost(null);
+    setNextPost(null);
+    setComments([]);
 
     const { data, error } = await supabase
       .from('blog_posts')
@@ -351,11 +177,7 @@ export default function BlogPost() {
       .maybeSingle();
 
     if (error) {
-      console.error(
-        'Error loading blog post:',
-        error
-      );
-
+      console.error('Error loading blog post:', error);
       setNotFound(true);
       setLoading(false);
       return;
@@ -374,136 +196,78 @@ export default function BlogPost() {
     await Promise.all([
       loadRelatedPosts(data),
       loadArticleNavigation(data),
-      loadComments(data.id)
+      loadComments(data.id),
     ]);
 
     setLoading(false);
   }
 
   async function incrementViews(postId) {
-    const { error } =
-      await supabase.rpc(
-        'increment_blog_post_views',
-        {
-          post_id: postId
-        }
-      );
+    const { error } = await supabase.rpc('increment_blog_post_views', {
+      post_id: postId,
+    });
 
     if (error) {
-      console.error(
-        'Error incrementing article views:',
-        error
-      );
+      console.error('Error incrementing article views:', error);
       return;
     }
 
     setPost(currentPost => {
-      if (!currentPost) {
-        return currentPost;
-      }
+      if (!currentPost || currentPost.id !== postId) return currentPost;
 
       return {
         ...currentPost,
-        views:
-          (currentPost.views || 0) + 1
+        views: (Number(currentPost.views) || 0) + 1,
       };
     });
   }
 
-  async function loadRelatedPosts(
-    currentPost
-  ) {
-    const { data, error } =
-      await supabase
-        .from('blog_posts')
-        .select(
-          'id, title, slug, excerpt, featured_image, image_alt, category, tags, published_at'
-        )
-        .eq('status', 'published')
-        .neq('id', currentPost.id)
-        .order('published_at', {
-          ascending: false
-        });
+  async function loadRelatedPosts(currentPost) {
+    const { data, error } = await supabase
+      .from('blog_posts')
+      .select('id, title, slug, excerpt, featured_image, image_alt, category, tags, published_at')
+      .eq('status', 'published')
+      .neq('id', currentPost.id)
+      .order('published_at', { ascending: false });
 
     if (error) {
-      console.error(
-        'Error loading related posts:',
-        error
-      );
-
+      console.error('Error loading related posts:', error);
       setRelatedPosts([]);
       return;
     }
 
     const posts = data || [];
-    const currentTags =
-      normalizeTags(
-        currentPost.tags
-      );
+    const currentTags = normalizeTags(currentPost.tags);
 
-    const scoredPosts =
-      posts.map(item => {
-        const itemTags =
-          normalizeTags(item.tags);
+    const scoredPosts = posts.map(item => {
+      const itemTags = normalizeTags(item.tags);
 
-        const sameCategory =
-          currentPost.category &&
-          item.category &&
-          currentPost.category
-            .toLowerCase() ===
-            item.category.toLowerCase();
+      const sameCategory =
+        currentPost.category &&
+        item.category &&
+        currentPost.category.toLowerCase() === item.category.toLowerCase();
 
-        const sharedTags =
-          itemTags.filter(tag =>
-            currentTags.includes(tag)
-          ).length;
+      const sharedTags = itemTags.filter(tag => currentTags.includes(tag)).length;
 
-        let score = 0;
-
-        if (sameCategory) {
-          score += 5;
-        }
-
-        score +=
-          sharedTags * 2;
-
-        return {
-          ...item,
-          relevanceScore: score
-        };
-      });
-
-    scoredPosts.sort((a, b) => {
-      if (
-        b.relevanceScore !==
-        a.relevanceScore
-      ) {
-        return (
-          b.relevanceScore -
-          a.relevanceScore
-        );
-      }
-
-      return (
-        new Date(
-          b.published_at || 0
-        ) -
-        new Date(
-          a.published_at || 0
-        )
-      );
+      return {
+        ...item,
+        relevanceScore: (sameCategory ? 5 : 0) + sharedTags * 2,
+      };
     });
 
-    setRelatedPosts(
-      scoredPosts.slice(0, 3)
-    );
+    scoredPosts.sort((a, b) => {
+      if (b.relevanceScore !== a.relevanceScore) {
+        return b.relevanceScore - a.relevanceScore;
+      }
+
+      return new Date(b.published_at || 0) - new Date(a.published_at || 0);
+    });
+
+    setRelatedPosts(scoredPosts.slice(0, 3));
   }
 
-  async function loadArticleNavigation(
-    currentPost
-  ) {
-    const currentDate =
-      currentPost.published_at;
+  async function loadArticleNavigation(currentPost) {
+    const currentDate = currentPost.published_at;
 
     if (!currentDate) {
       setPreviousPost(null);
@@ -511,64 +275,34 @@ export default function BlogPost() {
       return;
     }
 
-    const [
-      previousResult,
-      nextResult
-    ] = await Promise.all([
+    const [previousResult, nextResult] = await Promise.all([
       supabase
         .from('blog_posts')
-        .select(
-          'id, title, slug, featured_image'
-        )
+        .select('id, title, slug, featured_image')
         .eq('status', 'published')
-        .lt(
-          'published_at',
-          currentDate
-        )
-        .order('published_at', {
-          ascending: false
-        })
+        .lt('published_at', currentDate)
+        .order('published_at', { ascending: false })
         .limit(1),
 
       supabase
         .from('blog_posts')
-        .select(
-          'id, title, slug, featured_image'
-        )
+        .select('id, title, slug, featured_image')
         .eq('status', 'published')
-        .gt(
-          'published_at',
-          currentDate
-        )
-        .order('published_at', {
-          ascending: true
-        })
-        .limit(1)
+        .gt('published_at', currentDate)
+        .order('published_at', { ascending: true })
+        .limit(1),
     ]);
 
     if (previousResult.error) {
-      console.error(
-        'Error loading previous article:',
-        previousResult.error
-      );
+      console.error('Error loading previous article:', previousResult.error);
     }
 
     if (nextResult.error) {
-      console.error(
-        'Error loading next article:',
-        nextResult.error
-      );
+      console.error('Error loading next article:', nextResult.error);
     }
 
-    setPreviousPost(
-      previousResult.data?.[0] ||
-        null
-    );
-
-    setNextPost(
-      nextResult.data?.[0] ||
-        null
-    );
+    setPreviousPost(previousResult.data?.[0] || null);
+    setNextPost(nextResult.data?.[0] || null);
   }
 
   async function loadComments(postId) {
@@ -579,16 +313,10 @@ export default function BlogPost() {
       .select('id, name, comment, created_at')
       .eq('post_id', postId)
       .eq('status', 'approved')
-      .order('created_at', {
-        ascending: false
-      });
+      .order('created_at', { ascending: false });
 
     if (error) {
-      console.error(
-        'Error loading blog comments:',
-        error
-      );
-
+      console.error('Error loading blog comments:', error);
       setComments([]);
     } else {
       setComments(data || []);
@@ -600,7 +328,7 @@ export default function BlogPost() {
   function updateCommentField(field, value) {
     setCommentForm(current => ({
       ...current,
-      [field]: value
+      [field]: value,
     }));
   }
 
@@ -609,80 +337,50 @@ export default function BlogPost() {
     setCommentMessage('');
     setCommentError('');
 
-    const name =
-      commentForm.name.trim();
-
-    const email =
-      commentForm.email.trim();
-
-    const comment =
-      commentForm.comment.trim();
+    const name = commentForm.name.trim();
+    const email = commentForm.email.trim();
+    const comment = commentForm.comment.trim();
 
     if (!name || !comment) {
-      setCommentError(
-        'Please enter your name and comment.'
-      );
+      setCommentError('Please enter your name and comment.');
       return;
     }
 
-    if (
-      email &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-        email
-      )
-    ) {
-      setCommentError(
-        'Please enter a valid email address.'
-      );
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setCommentError('Please enter a valid email address.');
       return;
     }
 
     if (comment.length < 3) {
-      setCommentError(
-        'Your comment is too short.'
-      );
+      setCommentError('Your comment is too short.');
       return;
     }
 
     if (comment.length > 3000) {
-      setCommentError(
-        'Your comment is too long. Please keep it under 3,000 characters.'
-      );
+      setCommentError('Your comment is too long. Please keep it under 3,000 characters.');
       return;
     }
 
     setCommentSubmitting(true);
 
-    const { error } =
-      await supabase
-        .from('blog_comments')
-        .insert({
-          post_id: post.id,
-          name,
-          email: email || null,
-          comment,
-          status: 'pending'
-        });
+    const { error } = await supabase
+      .from('blog_comments')
+      .insert({
+        post_id: post.id,
+        name,
+        email: email || null,
+        comment,
+        status: 'pending',
+      });
 
     if (error) {
-      console.error(
-        'Error submitting blog comment:',
-        error
-      );
-
-      setCommentError(
-        'We could not submit your comment right now. Please try again.'
-      );
-
+      console.error('Error submitting blog comment:', error);
+      setCommentError('We could not submit your comment right now. Please try again.');
       setCommentSubmitting(false);
       return;
     }
 
-    setCommentForm({
-      name: '',
-      email: '',
-      comment: ''
-    });
+    setCommentForm({ name: '', email: '', comment: '' });
 
     setCommentMessage(
       'Thanks for commenting. Your comment has been submitted and is awaiting moderation.'
@@ -692,38 +390,25 @@ export default function BlogPost() {
   }
 
   function normalizeTags(tags) {
-    if (!Array.isArray(tags)) {
-      return [];
-    }
+    if (!Array.isArray(tags)) return [];
 
     return tags
-      .map(tag =>
-        String(tag)
-          .trim()
-          .toLowerCase()
-      )
+      .map(tag => String(tag).trim().toLowerCase())
       .filter(Boolean);
   }
 
   function formatDate(date) {
     if (!date) return '';
 
-    return new Date(
-      date
-    ).toLocaleDateString(
-      'en-US',
-      {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-      }
-    );
+    return new Date(date).toLocaleDateString('en-NG', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
   }
 
   function formatViews(views) {
-    return Number(
-      views || 0
-    ).toLocaleString('en-US');
+    return Number(views || 0).toLocaleString('en-NG');
   }
 
   function getArticleUrl() {
@@ -736,61 +421,55 @@ export default function BlogPost() {
       : post?.title || '';
   }
 
+  // Shares the article with another person.
   function shareOnWhatsApp() {
-    const url =
-      getArticleUrl();
-
-    const text =
-      `${getShareText()}\n\nRead it here: ${url}`;
+    const text = `${getShareText()}\n\nRead it here: ${getArticleUrl()}`;
 
     window.open(
-      `https://wa.me/?text=${encodeURIComponent(
-        text
-      )}`,
+      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  }
+
+  // Contacts the WhatsApp number configured for this particular article.
+  function contactAboutArticleOnWhatsApp() {
+    const number = String(post?.whatsapp_number || '').replace(/\D/g, '');
+
+    if (!number) return;
+
+    const customMessage = String(post?.whatsapp_message || '').trim();
+
+    const message = customMessage
+      ? `${customMessage}\n\nArticle: ${post.title}\n${getArticleUrl()}`
+      : `Hello, I would like to make an enquiry about this article: ${post.title}\n${getArticleUrl()}`;
+
+    window.open(
+      `https://wa.me/${number}?text=${encodeURIComponent(message)}`,
       '_blank',
       'noopener,noreferrer'
     );
   }
 
   function shareOnFacebook() {
-    const url =
-      getArticleUrl();
-
     window.open(
-      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
-        url
-      )}`,
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(getArticleUrl())}`,
       '_blank',
       'noopener,noreferrer'
     );
   }
 
   function shareOnX() {
-    const url =
-      getArticleUrl();
-
-    const text =
-      post?.title || '';
-
     window.open(
-      `https://twitter.com/intent/tweet?url=${encodeURIComponent(
-        url
-      )}&text=${encodeURIComponent(
-        text
-      )}`,
+      `https://twitter.com/intent/tweet?url=${encodeURIComponent(getArticleUrl())}&text=${encodeURIComponent(post?.title || '')}`,
       '_blank',
       'noopener,noreferrer'
     );
   }
 
   function shareOnLinkedIn() {
-    const url =
-      getArticleUrl();
-
     window.open(
-      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
-        url
-      )}`,
+      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(getArticleUrl())}`,
       '_blank',
       'noopener,noreferrer'
     );
@@ -798,20 +477,11 @@ export default function BlogPost() {
 
   async function copyArticleLink() {
     try {
-      await navigator.clipboard.writeText(
-        getArticleUrl()
-      );
-
+      await navigator.clipboard.writeText(getArticleUrl());
       setCopied(true);
-
-      setTimeout(() => {
-        setCopied(false);
-      }, 2000);
+      setTimeout(() => setCopied(false), 2000);
     } catch (error) {
-      console.error(
-        'Could not copy article link:',
-        error
-      );
+      console.error('Could not copy article link:', error);
     }
   }
 
@@ -823,21 +493,13 @@ export default function BlogPost() {
 
     try {
       await navigator.share({
-        title:
-          post?.title ||
-          'ValueDam Blog',
+        title: post?.title || 'Valuedam Blog',
         text: getShareText(),
-        url: getArticleUrl()
+        url: getArticleUrl(),
       });
     } catch (error) {
-      if (
-        error?.name !==
-        'AbortError'
-      ) {
-        console.error(
-          'Native sharing failed:',
-          error
-        );
+      if (error?.name !== 'AbortError') {
+        console.error('Native sharing failed:', error);
       }
     }
   }
@@ -846,33 +508,21 @@ export default function BlogPost() {
     return (
       <section className="section">
         <div className="container">
-          <p>
-            Loading article...
-          </p>
+          <p>Loading article...</p>
         </div>
       </section>
     );
   }
 
-  if (notFound) {
+  if (notFound || !post) {
     return (
       <section className="section">
         <div className="container">
-          <h1>
-            Article not found
-          </h1>
-
+          <h1>Article not found</h1>
           <p>
-            The article you're
-            looking for does not
-            exist or is no longer
-            published.
+            The article you're looking for does not exist or is no longer published.
           </p>
-
-          <Link
-            className="btn"
-            to="/blog"
-          >
+          <Link className="btn" to="/blog">
             ← Back to Blog
           </Link>
         </div>
@@ -880,63 +530,25 @@ export default function BlogPost() {
     );
   }
 
-  /*
-   * SECURITY:
-   * Blog content is stored as HTML in Supabase.
-   * Sanitize it before rendering with
-   * dangerouslySetInnerHTML.
-   */
-  const sanitizedContent =
-    DOMPurify.sanitize(
-      post.content || ''
-    );
+  const sanitizedContent = DOMPurify.sanitize(post.content || '');
 
   return (
     <article>
       {/* ARTICLE HEADER */}
       <section className="page-hero">
         <div className="container">
-          <span className="eyebrow">
-            {post.category ||
-              'VALUEDAM BLOG'}
-          </span>
+          <span className="eyebrow">{post.category || 'VALUEDAM BLOG'}</span>
 
           <h1>{post.title}</h1>
 
-          {post.excerpt && (
-            <p>
-              {post.excerpt}
-            </p>
-          )}
+          {post.excerpt && <p>{post.excerpt}</p>}
 
           <div className="article-meta">
-            {post.author && (
-              <span>
-                By {post.author}
-              </span>
-            )}
-
-            {post.author &&
-              post.published_at && (
-                <span>·</span>
-              )}
-
-            {post.published_at && (
-              <span>
-                {formatDate(
-                  post.published_at
-                )}
-              </span>
-            )}
-
+            {post.author && <span>By {post.author}</span>}
+            {post.author && post.published_at && <span>·</span>}
+            {post.published_at && <span>{formatDate(post.published_at)}</span>}
             <span>·</span>
-
-            <span>
-              {formatViews(
-                post.views
-              )}{' '}
-              views
-            </span>
+            <span>{formatViews(post.views)} views</span>
           </div>
         </div>
       </section>
@@ -947,124 +559,81 @@ export default function BlogPost() {
           {post.featured_image && (
             <div className="blog-featured-image">
               <img
-                src={
-                  post.featured_image
-                }
-                alt={
-                  post.image_alt ||
-                  post.title
-                }
+                src={post.featured_image}
+                alt={post.image_alt || post.title}
+                loading="eager"
+                decoding="async"
               />
             </div>
           )}
 
           <div className="blog-content">
-            <div
-              dangerouslySetInnerHTML={{
-                __html:
-                  sanitizedContent
-              }}
-            />
+            <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} />
           </div>
+
+          {/* ARTICLE WHATSAPP CONTACT */}
+          {String(post.whatsapp_number || '').replace(/\D/g, '') && (
+            <section className="article-whatsapp-contact">
+              <div className="article-whatsapp-content">
+                <div>
+                  <span className="eyebrow">NEED MORE INFORMATION?</span>
+                  <h2>Let's talk on WhatsApp</h2>
+                  <p>
+                    Have a question or need more information about this article?
+                    Contact us directly.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  className="article-whatsapp-button"
+                  onClick={contactAboutArticleOnWhatsApp}
+                >
+                  <span aria-hidden="true">☏</span>
+                  Contact us on WhatsApp
+                </button>
+              </div>
+            </section>
+          )}
 
           {/* SOCIAL SHARING */}
           <div className="share-section">
             <div className="share-heading">
-              <span className="eyebrow">
-                SHARE THIS ARTICLE
-              </span>
-
-              <h2>
-                Enjoyed this article?
-              </h2>
-
-              <p>
-                Share it with someone
-                who may find it useful.
-              </p>
+              <span className="eyebrow">SHARE THIS ARTICLE</span>
+              <h2>Enjoyed this article?</h2>
+              <p>Share it with someone who may find it useful.</p>
             </div>
 
             <div className="share-buttons">
-              <button
-                type="button"
-                className="share-button whatsapp"
-                onClick={
-                  shareOnWhatsApp
-                }
-              >
-                <span className="share-icon">
-                  WA
-                </span>
+              <button type="button" className="share-button whatsapp" onClick={shareOnWhatsApp}>
+                <span className="share-icon">WA</span>
                 WhatsApp
               </button>
 
-              <button
-                type="button"
-                className="share-button facebook"
-                onClick={
-                  shareOnFacebook
-                }
-              >
-                <span className="share-icon">
-                  f
-                </span>
+              <button type="button" className="share-button facebook" onClick={shareOnFacebook}>
+                <span className="share-icon">f</span>
                 Facebook
               </button>
 
-              <button
-                type="button"
-                className="share-button x"
-                onClick={shareOnX}
-              >
-                <span className="share-icon">
-                  𝕏
-                </span>
+              <button type="button" className="share-button x" onClick={shareOnX}>
+                <span className="share-icon">𝕏</span>
                 X
               </button>
 
-              <button
-                type="button"
-                className="share-button linkedin"
-                onClick={
-                  shareOnLinkedIn
-                }
-              >
-                <span className="share-icon">
-                  in
-                </span>
+              <button type="button" className="share-button linkedin" onClick={shareOnLinkedIn}>
+                <span className="share-icon">in</span>
                 LinkedIn
               </button>
 
-              <button
-                type="button"
-                className="share-button copy"
-                onClick={
-                  copyArticleLink
-                }
-              >
-                <span className="share-icon">
-                  🔗
-                </span>
-
-                {copied
-                  ? 'Copied!'
-                  : 'Copy Link'}
+              <button type="button" className="share-button copy" onClick={copyArticleLink}>
+                <span className="share-icon">🔗</span>
+                {copied ? 'Copied!' : 'Copy Link'}
               </button>
 
-              {typeof navigator !==
-                'undefined' &&
-                typeof navigator.share ===
-                  'function' && (
-                  <button
-                    type="button"
-                    className="share-button native-share"
-                    onClick={
-                      shareArticle
-                    }
-                  >
-                    <span className="share-icon">
-                      ↗
-                    </span>
+              {typeof navigator !== 'undefined' &&
+                typeof navigator.share === 'function' && (
+                  <button type="button" className="share-button native-share" onClick={shareArticle}>
+                    <span className="share-icon">↗</span>
                     Share
                   </button>
                 )}
@@ -1072,83 +641,39 @@ export default function BlogPost() {
           </div>
 
           {/* COMMENTS */}
-          <section
-            className="comments-section"
-            aria-labelledby="comments-heading"
-          >
+          <section className="comments-section" aria-labelledby="comments-heading">
             <div className="comments-heading">
-              <span className="eyebrow">
-                JOIN THE CONVERSATION
-              </span>
-
+              <span className="eyebrow">JOIN THE CONVERSATION</span>
               <h2 id="comments-heading">
-                Comments
-                {comments.length > 0
-                  ? ` (${comments.length})`
-                  : ''}
+                Comments{comments.length > 0 ? ` (${comments.length})` : ''}
               </h2>
-
-              <p>
-                Share your thoughts, questions,
-                or experience about this article.
-              </p>
+              <p>Share your thoughts, questions, or experience about this article.</p>
             </div>
 
             <div className="comments-layout">
               <div className="comments-list">
                 {commentsLoading ? (
-                  <p className="comments-empty">
-                    Loading comments...
-                  </p>
+                  <p className="comments-empty">Loading comments...</p>
                 ) : comments.length === 0 ? (
                   <div className="comments-empty">
-                    <strong>
-                      Be the first to comment.
-                    </strong>
-
-                    <span>
-                      Your thoughts can start
-                      the conversation.
-                    </span>
+                    <strong>Be the first to comment.</strong>
+                    <span>Your thoughts can start the conversation.</span>
                   </div>
                 ) : (
                   comments.map(comment => (
-                    <article
-                      className="comment-card"
-                      key={comment.id}
-                    >
-                      <div
-                        className="comment-avatar"
-                        aria-hidden="true"
-                      >
-                        {String(
-                          comment.name || '?'
-                        )
-                          .trim()
-                          .charAt(0)
-                          .toUpperCase()}
+                    <article className="comment-card" key={comment.id}>
+                      <div className="comment-avatar" aria-hidden="true">
+                        {String(comment.name || '?').trim().charAt(0).toUpperCase()}
                       </div>
 
                       <div className="comment-body">
                         <div className="comment-topline">
-                          <strong>
-                            {comment.name}
-                          </strong>
-
-                          <time
-                            dateTime={
-                              comment.created_at
-                            }
-                          >
-                            {formatDate(
-                              comment.created_at
-                            )}
+                          <strong>{comment.name}</strong>
+                          <time dateTime={comment.created_at}>
+                            {formatDate(comment.created_at)}
                           </time>
                         </div>
-
-                        <p>
-                          {comment.comment}
-                        </p>
+                        <p>{comment.comment}</p>
                       </div>
                     </article>
                   ))
@@ -1156,33 +681,16 @@ export default function BlogPost() {
               </div>
 
               <div className="comment-form-card">
-                <h3>
-                  Leave a Comment
-                </h3>
+                <h3>Leave a Comment</h3>
+                <p className="comment-form-intro">Your email will not be displayed publicly.</p>
 
-                <p className="comment-form-intro">
-                  Your email will not be
-                  displayed publicly.
-                </p>
-
-                <form
-                  onSubmit={
-                    submitComment
-                  }
-                >
+                <form onSubmit={submitComment}>
                   <label>
                     Name *
                     <input
                       type="text"
-                      value={
-                        commentForm.name
-                      }
-                      onChange={event =>
-                        updateCommentField(
-                          'name',
-                          event.target.value
-                        )
-                      }
+                      value={commentForm.name}
+                      onChange={event => updateCommentField('name', event.target.value)}
                       maxLength={100}
                       autoComplete="name"
                       required
@@ -1193,15 +701,8 @@ export default function BlogPost() {
                     Email
                     <input
                       type="email"
-                      value={
-                        commentForm.email
-                      }
-                      onChange={event =>
-                        updateCommentField(
-                          'email',
-                          event.target.value
-                        )
-                      }
+                      value={commentForm.email}
+                      onChange={event => updateCommentField('email', event.target.value)}
                       maxLength={160}
                       autoComplete="email"
                     />
@@ -1210,15 +711,8 @@ export default function BlogPost() {
                   <label>
                     Comment *
                     <textarea
-                      value={
-                        commentForm.comment
-                      }
-                      onChange={event =>
-                        updateCommentField(
-                          'comment',
-                          event.target.value
-                        )
-                      }
+                      value={commentForm.comment}
+                      onChange={event => updateCommentField('comment', event.target.value)}
                       maxLength={3000}
                       rows={6}
                       required
@@ -1226,174 +720,92 @@ export default function BlogPost() {
                   </label>
 
                   {commentError && (
-                    <div
-                      className="comment-alert error"
-                      role="alert"
-                    >
+                    <div className="comment-alert error" role="alert">
                       {commentError}
                     </div>
                   )}
 
                   {commentMessage && (
-                    <div
-                      className="comment-alert success"
-                      role="status"
-                    >
+                    <div className="comment-alert success" role="status">
                       {commentMessage}
                     </div>
                   )}
 
-                  <button
-                    type="submit"
-                    className="btn"
-                    disabled={
-                      commentSubmitting
-                    }
-                  >
-                    {commentSubmitting
-                      ? 'Submitting...'
-                      : 'Post Comment'}
+                  <button type="submit" className="btn" disabled={commentSubmitting}>
+                    {commentSubmitting ? 'Submitting...' : 'Post Comment'}
                   </button>
                 </form>
 
                 <small className="comment-moderation-note">
-                  Comments are moderated before
-                  they appear publicly.
+                  Comments are moderated before they appear publicly.
                 </small>
               </div>
             </div>
           </section>
 
           {/* PREVIOUS / NEXT */}
-          {(previousPost ||
-            nextPost) && (
+          {(previousPost || nextPost) && (
             <div className="article-navigation">
               <div className="article-nav-item previous">
                 {previousPost ? (
-                  <Link
-                    to={`/blog/${previousPost.slug}`}
-                  >
-                    <span className="nav-label">
-                      ← Previous Article
-                    </span>
-
-                    <strong>
-                      {
-                        previousPost.title
-                      }
-                    </strong>
+                  <Link to={`/blog/${previousPost.slug}`}>
+                    <span className="nav-label">← Previous Article</span>
+                    <strong>{previousPost.title}</strong>
                   </Link>
-                ) : (
-                  <span />
-                )}
+                ) : <span />}
               </div>
 
               <div className="article-nav-item next">
                 {nextPost ? (
-                  <Link
-                    to={`/blog/${nextPost.slug}`}
-                  >
-                    <span className="nav-label">
-                      Next Article →
-                    </span>
-
-                    <strong>
-                      {nextPost.title}
-                    </strong>
+                  <Link to={`/blog/${nextPost.slug}`}>
+                    <span className="nav-label">Next Article →</span>
+                    <strong>{nextPost.title}</strong>
                   </Link>
-                ) : (
-                  <span />
-                )}
+                ) : <span />}
               </div>
             </div>
           )}
 
           {/* RELATED ARTICLES */}
-          {relatedPosts.length >
-            0 && (
+          {relatedPosts.length > 0 && (
             <section className="related-section">
               <div className="related-heading">
-                <span className="eyebrow">
-                  KEEP READING
-                </span>
-
-                <h2>
-                  Related Articles
-                </h2>
-
-                <p>
-                  More articles you may
-                  find useful.
-                </p>
+                <span className="eyebrow">KEEP READING</span>
+                <h2>Related Articles</h2>
+                <p>More articles you may find useful.</p>
               </div>
 
               <div className="related-grid">
-                {relatedPosts.map(
-                  related => (
-                    <Link
-                      className="related-card"
-                      to={`/blog/${related.slug}`}
-                      key={related.id}
-                    >
-                      {related.featured_image ? (
-                        <img
-                          src={
-                            related.featured_image
-                          }
-                          alt={
-                            related.image_alt ||
-                            related.title
-                          }
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      ) : (
-                        <div className="related-card-placeholder" />
-                      )}
+                {relatedPosts.map(related => (
+                  <Link className="related-card" to={`/blog/${related.slug}`} key={related.id}>
+                    {related.featured_image ? (
+                      <img
+                        src={related.featured_image}
+                        alt={related.image_alt || related.title}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <div className="related-card-placeholder" />
+                    )}
 
-                      <div className="related-card-body">
-                        <small>
-                          {related.category ||
-                            'General'}
-
-                          {related.published_at
-                            ? ` · ${formatDate(
-                                related.published_at
-                              )}`
-                            : ''}
-                        </small>
-
-                        <h3>
-                          {
-                            related.title
-                          }
-                        </h3>
-
-                        {related.excerpt && (
-                          <p>
-                            {
-                              related.excerpt
-                            }
-                          </p>
-                        )}
-
-                        <span className="related-read">
-                          Read article →
-                        </span>
-                      </div>
-                    </Link>
-                  )
-                )}
+                    <div className="related-card-body">
+                      <small>
+                        {related.category || 'General'}
+                        {related.published_at ? ` · ${formatDate(related.published_at)}` : ''}
+                      </small>
+                      <h3>{related.title}</h3>
+                      {related.excerpt && <p>{related.excerpt}</p>}
+                      <span className="related-read">Read article →</span>
+                    </div>
+                  </Link>
+                ))}
               </div>
             </section>
           )}
 
-          {/* BACK TO BLOG */}
           <div className="blog-bottom">
-            <Link
-              className="btn secondary"
-              to="/blog"
-            >
+            <Link className="btn secondary" to="/blog">
               ← Back to Blog
             </Link>
           </div>
@@ -1401,18 +813,24 @@ export default function BlogPost() {
       </section>
 
       <style>{`
-
         .blog-featured-image {
+          width: 100%;
           max-width: 1000px;
           margin: 0 auto 40px;
+          background: #f8fafc;
+          border-radius: 18px;
+          overflow: hidden;
         }
 
         .blog-featured-image img {
           width: 100%;
-          max-height: 560px;
-          object-fit: cover;
+          height: auto;
+          max-height: 650px;
+          object-fit: contain;
+          object-position: center;
           border-radius: 18px;
           display: block;
+          margin: 0 auto;
         }
 
         .article-meta {
@@ -1478,6 +896,60 @@ export default function BlogPost() {
           margin: 20px 0;
         }
 
+        .article-whatsapp-contact {
+          max-width: 850px;
+          margin: 40px auto 0;
+          padding: 25px;
+          border: 1px solid #bbf7d0;
+          border-radius: 16px;
+          background: #f0fdf4;
+        }
+
+        .article-whatsapp-content {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+          flex-wrap: wrap;
+        }
+
+        .article-whatsapp-content h2 {
+          margin: 8px 0;
+          color: #14532d;
+          font-size: 25px;
+        }
+
+        .article-whatsapp-content p {
+          margin: 0;
+          color: #166534;
+          line-height: 1.6;
+        }
+
+        .article-whatsapp-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          border: 0;
+          border-radius: 10px;
+          padding: 14px 20px;
+          background: #16a34a;
+          color: #fff;
+          font-size: 15px;
+          font-weight: 800;
+          cursor: pointer;
+          transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .article-whatsapp-button:hover {
+          background: #15803d;
+          transform: translateY(-2px);
+        }
+
+        .article-whatsapp-button span {
+          font-size: 20px;
+        }
+
         .share-section {
           max-width: 850px;
           margin: 55px auto 0;
@@ -1518,16 +990,12 @@ export default function BlogPost() {
           font-size: 14px;
           font-weight: 700;
           cursor: pointer;
-          transition:
-            transform 0.2s ease,
-            box-shadow 0.2s ease;
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
         .share-button:hover {
           transform: translateY(-2px);
-          box-shadow:
-            0 6px 18px
-            rgba(0, 0, 0, 0.08);
+          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
         }
 
         .share-icon {
@@ -1560,9 +1028,7 @@ export default function BlogPost() {
 
         .comments-layout {
           display: grid;
-          grid-template-columns:
-            minmax(0, 1.15fr)
-            minmax(320px, 0.85fr);
+          grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
           gap: 30px;
           align-items: start;
         }
@@ -1636,9 +1102,7 @@ export default function BlogPost() {
           border: 1px solid #e5e7eb;
           border-radius: 16px;
           background: #fff;
-          box-shadow:
-            0 10px 30px
-            rgba(0, 0, 0, 0.05);
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
         }
 
         .comment-form-card h3 {
@@ -1683,9 +1147,7 @@ export default function BlogPost() {
         .comment-form-card input:focus,
         .comment-form-card textarea:focus {
           border-color: #111;
-          box-shadow:
-            0 0 0 3px
-            rgba(17, 17, 17, 0.06);
+          box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.06);
         }
 
         .comment-form-card button:disabled {
@@ -1785,8 +1247,7 @@ export default function BlogPost() {
 
         .related-grid {
           display: grid;
-          grid-template-columns:
-            repeat(3, 1fr);
+          grid-template-columns: repeat(3, 1fr);
           gap: 22px;
         }
 
@@ -1799,23 +1260,21 @@ export default function BlogPost() {
           background: #fff;
           text-decoration: none;
           color: inherit;
-          transition:
-            transform 0.2s ease,
-            box-shadow 0.2s ease;
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
         .related-card:hover {
           transform: translateY(-3px);
-          box-shadow:
-            0 12px 30px
-            rgba(0, 0, 0, 0.08);
+          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
         }
 
         .related-card img,
         .related-card-placeholder {
           width: 100%;
           height: 190px;
-          object-fit: cover;
+          object-fit: contain;
+          object-position: center;
+          background: #f1f3f5;
           display: block;
         }
 
@@ -1907,6 +1366,18 @@ export default function BlogPost() {
             justify-content: center;
           }
 
+          .article-whatsapp-contact {
+            padding: 20px;
+          }
+
+          .article-whatsapp-content {
+            align-items: stretch;
+          }
+
+          .article-whatsapp-button {
+            width: 100%;
+          }
+
           .article-navigation {
             grid-template-columns: 1fr;
             gap: 20px;
@@ -1930,127 +1401,67 @@ export default function BlogPost() {
 }
 
 /*
- * -------------------------------------------------------
  * SEO HELPERS
- * -------------------------------------------------------
  */
 
-function setMetaTag(
-  attribute,
-  key,
-  content
-) {
+function setMetaTag(attribute, key, content) {
   if (!content) {
     removeMetaTag(attribute, key);
     return;
   }
 
-  let element =
-    document.head.querySelector(
-      `meta[${attribute}="${key}"]`
-    );
+  let element = document.head.querySelector(
+    `meta[${attribute}="${key}"]`
+  );
 
   if (!element) {
-    element =
-      document.createElement('meta');
-
-    element.setAttribute(
-      attribute,
-      key
-    );
-
-    document.head.appendChild(
-      element
-    );
+    element = document.createElement('meta');
+    element.setAttribute(attribute, key);
+    document.head.appendChild(element);
   }
 
-  element.setAttribute(
-    'content',
-    content
-  );
+  element.setAttribute('content', content);
 }
 
-function removeMetaTag(
-  attribute,
-  key
-) {
-  const element =
-    document.head.querySelector(
-      `meta[${attribute}="${key}"]`
-    );
+function removeMetaTag(attribute, key) {
+  const element = document.head.querySelector(
+    `meta[${attribute}="${key}"]`
+  );
 
-  if (element) {
-    element.remove();
-  }
+  if (element) element.remove();
 }
 
 function setCanonical(url) {
-  let element =
-    document.head.querySelector(
-      'link[rel="canonical"]'
-    );
+  let element = document.head.querySelector('link[rel="canonical"]');
 
   if (!element) {
-    element =
-      document.createElement('link');
-
-    element.setAttribute(
-      'rel',
-      'canonical'
-    );
-
-    document.head.appendChild(
-      element
-    );
+    element = document.createElement('link');
+    element.setAttribute('rel', 'canonical');
+    document.head.appendChild(element);
   }
 
-  element.setAttribute(
-    'href',
-    url
+  element.setAttribute('href', url);
+}
+
+function setStructuredData(id, data) {
+  let element = document.head.querySelector(
+    `script[data-seo-id="${id}"]`
   );
-}
-
-function setStructuredData(
-  id,
-  data
-) {
-  let element =
-    document.head.querySelector(
-      `script[data-seo-id="${id}"]`
-    );
 
   if (!element) {
-    element =
-      document.createElement(
-        'script'
-      );
-
-    element.type =
-      'application/ld+json';
-
-    element.setAttribute(
-      'data-seo-id',
-      id
-    );
-
-    document.head.appendChild(
-      element
-    );
+    element = document.createElement('script');
+    element.type = 'application/ld+json';
+    element.setAttribute('data-seo-id', id);
+    document.head.appendChild(element);
   }
 
-  element.textContent =
-    JSON.stringify(data);
+  element.textContent = JSON.stringify(data);
 }
 
-function removeStructuredData(
-  id
-) {
-  const element =
-    document.head.querySelector(
-      `script[data-seo-id="${id}"]`
-    );
+function removeStructuredData(id) {
+  const element = document.head.querySelector(
+    `script[data-seo-id="${id}"]`
+  );
 
-  if (element) {
-    element.remove();
-  }
+  if (element) element.remove();
 }

@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import StoreHeader from './StoreHeader';
+import StoreFooter from './StoreFooter';
 import {
   ArrowLeft,
   ArrowRight,
@@ -69,6 +72,86 @@ function CartImage({ src, name }) {
 export default function StoreCart() {
   const [cart, setCart] = useState(() => readCart());
   const [notice, setNotice] = useState('');
+  const [verifying, setVerifying] = useState(true);
+  const [verificationError, setVerificationError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    async function verifyCartProducts() {
+      setVerifying(true);
+      setVerificationError('');
+
+      try {
+        if (!supabase) throw new Error('Store connection is unavailable.');
+
+        const currentCart = readCart();
+        if (!currentCart.length) {
+          if (active) setCart([]);
+          return;
+        }
+
+        const ids = [...new Set(currentCart.map((item) => item.product_id))];
+
+        const [{ data: products, error: productsError }, { data: affiliateRows, error: affiliateError }] =
+          await Promise.all([
+            supabase
+              .from('store_products')
+              .select('id, name, slug, price, status')
+              .in('id', ids),
+            supabase
+              .from('store_product_affiliate_details')
+              .select('product_id')
+              .in('product_id', ids),
+          ]);
+
+        if (productsError) throw productsError;
+        if (affiliateError) throw affiliateError;
+
+        const productMap = new Map((products || []).map((product) => [product.id, product]));
+        const affiliateIds = new Set((affiliateRows || []).map((row) => row.product_id));
+        const removedAffiliate = currentCart.some((item) => affiliateIds.has(item.product_id));
+
+        const verifiedCart = currentCart
+          .filter((item) => {
+            const product = productMap.get(item.product_id);
+            return product && product.status === 'active' && !affiliateIds.has(item.product_id);
+          })
+          .map((item) => {
+            const product = productMap.get(item.product_id);
+            return {
+              ...item,
+              name: product.name,
+              slug: product.slug,
+              price: Number(product.price || 0),
+            };
+          });
+
+        if (!active) return;
+
+        setCart(verifiedCart);
+        localStorage.setItem(CART_KEY, JSON.stringify(verifiedCart));
+
+        if (removedAffiliate) {
+          setNotice('Affiliate products cannot be checked out through Valuedam. They have been removed from your cart.');
+        } else if (verifiedCart.length !== currentCart.length) {
+          setNotice('Unavailable products were removed from your cart. Product prices have also been refreshed.');
+        } else if (JSON.stringify(verifiedCart) !== JSON.stringify(currentCart)) {
+          setNotice('Your cart has been refreshed with the latest product prices.');
+        }
+      } catch (err) {
+        console.error('Cart product verification failed:', err);
+        if (active) {
+          setVerificationError('We could not verify your cart products. Please refresh the page before checking out.');
+        }
+      } finally {
+        if (active) setVerifying(false);
+      }
+    }
+
+    verifyCartProducts();
+    return () => { active = false; };
+  }, []);
 
   function saveCart(nextCart) {
     setCart(nextCart);
@@ -133,8 +216,10 @@ export default function StoreCart() {
     [cart]
   );
 
-  return (
-    <main className="store-cart-page">
+ return (
+    <>
+      <StoreHeader />
+      <main className="store-cart-page">
       <nav className="store-cart-breadcrumb" aria-label="Breadcrumb">
         <Link to="/">Home</Link>
         <span>/</span>
@@ -160,13 +245,22 @@ export default function StoreCart() {
         </div>
       </div>
 
+      {verificationError && (
+        <p className="store-cart-notice" role="alert">{verificationError}</p>
+      )}
+
       {notice && (
         <p className="store-cart-notice" role="status">
           {notice}
         </p>
       )}
 
-      {cart.length === 0 ? (
+      {verifying ? (
+        <section className="store-cart-empty">
+          <h2>Checking your cart</h2>
+          <p>Verifying product availability and prices...</p>
+        </section>
+      ) : cart.length === 0 ? (
         <section className="store-cart-empty">
           <div className="store-cart-empty-icon">
             <ShoppingBag size={36} />
@@ -320,6 +414,8 @@ export default function StoreCart() {
 
 <Link
   to="/store/checkout"
+  aria-disabled={Boolean(verificationError) || verifying}
+  onClick={(event) => { if (verificationError || verifying) event.preventDefault(); }}
   className="store-cart-checkout-button"
   style={{
     display: 'flex',
@@ -360,6 +456,9 @@ export default function StoreCart() {
           </div>
         </>
       )}
-    </main>
+      </main>
+
+      <StoreFooter />
+    </>
   );
 }

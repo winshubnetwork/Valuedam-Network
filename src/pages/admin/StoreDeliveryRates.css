@@ -1,0 +1,640 @@
+
+/* =========================================================
+   VALUEDAM STORE — ADMIN DELIVERY RATE MANAGEMENT
+   START: VALUEDAM-ADMIN-DELIVERY-RATES
+   ========================================================= */
+
+.vd-delivery-page {
+  width: 100%;
+  color: #172033;
+}
+
+.vd-delivery-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.vd-delivery-eyebrow {
+  color: #9a761b;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.5px;
+}
+
+.vd-delivery-heading h2 {
+  margin: 6px 0 7px;
+  color: #111827;
+  font-size: clamp(21px, 2.5vw, 29px);
+  font-weight: 850;
+  letter-spacing: -0.8px;
+}
+
+.vd-delivery-heading p {
+  max-width: 650px;
+  margin: 0;
+  color: #758094;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.vd-delivery-refresh {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 14px;
+  border: 1px solid #dce2ea;
+  border-radius: 9px;
+  background: #fff;
+  color: #273449;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.vd-delivery-refresh:hover:not(:disabled) {
+  border-color: #e5bd55;
+  background: #fffaf0;
+}
+
+.vd-delivery-refresh:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.vd-delivery-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 17px;
+  padding: 13px 15px;
+  border: 1px solid;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.vd-delivery-alert svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.vd-delivery-alert-error {
+  border-color: #fecaca;
+  background: #fff5f5;
+  color: #a12828;
+}
+
+.vd-delivery-alert-success {
+  border-color: #b7e4c7;
+  background: #f1fbf4;
+  color: #17663a;
+}
+
+.vd-delivery-location-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 18px;
+  padding: 20px;
+  border: 1px solid #e7eaf0;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(17, 24, 39, 0.035);
+}
+
+.vd-delivery-panel-icon {
+  display: grid;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 12px;
+  background: #fff4d5;
+  color: #956b08;
+}
+
+.vd-delivery-location-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.vd-delivery-location-content label {
+  display: block;
+  margin: 0 0 8px;
+  color: #596579;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.vd-delivery-location-content select {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  min-height: 43px;
+  padding: 10px 38px 10px 12px;
+  border: 1px solid #dce2ea;
+  border-radius: 9px;
+  outline: none;
+  appearance: none;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  color: #172033;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.vd-delivery-location-content select:hover {
+  border-color: #c4a04a;
+}
+
+.vd-delivery-location-content select:focus {
+  border-color: #e4ae21;
+  box-shadow: 0 0 0 3px rgba(245, 184, 46, 0.18);
+}
+
+.vd-delivery-location-content p {
+  margin: 9px 0 0;
+  color: #7b8495;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.vd-delivery-location-content p strong {
+  color: #364152;
+}
+
+.vd-delivery-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 20px;
+}
+
+.vd-delivery-stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e7eaf0;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.vd-delivery-stat-icon {
+  display: grid;
+  flex: 0 0 39px;
+  width: 39px;
+  height: 39px;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.vd-delivery-stat-icon.configured {
+  background: #eaf8ef;
+  color: #18834b;
+}
+
+.vd-delivery-stat-icon.pending {
+  background: #fff5dc;
+  color: #a87508;
+}
+
+.vd-delivery-stat-icon.inactive {
+  background: #f0f1f5;
+  color: #687386;
+}
+
+.vd-delivery-stat > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vd-delivery-stat strong {
+  color: #172033;
+  font-size: 21px;
+  font-weight: 850;
+  line-height: 1.1;
+}
+
+.vd-delivery-stat span:not(.vd-delivery-stat-icon) {
+  color: #7b8495;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.vd-delivery-rates-panel {
+  overflow: hidden;
+  border: 1px solid #e7eaf0;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(17, 24, 39, 0.035);
+}
+
+.vd-delivery-rates-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 19px 20px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.vd-delivery-rates-toolbar h3 {
+  margin: 0;
+  color: #172033;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.vd-delivery-rates-toolbar p {
+  margin: 5px 0 0;
+  color: #8490a1;
+  font-size: 11px;
+}
+
+.vd-delivery-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(250px, 100%);
+  min-height: 39px;
+  padding: 0 11px;
+  border: 1px solid #dfe4eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #8490a1;
+}
+
+.vd-delivery-search:focus-within {
+  border-color: #e4ae21;
+  box-shadow: 0 0 0 3px rgba(245, 184, 46, 0.14);
+}
+
+.vd-delivery-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #172033;
+  font: inherit;
+  font-size: 12px;
+}
+
+.vd-delivery-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.vd-delivery-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.vd-delivery-table th {
+  padding: 12px 14px;
+  background: #f8f9fb;
+  color: #687386;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vd-delivery-table td {
+  padding: 12px 14px;
+  border-top: 1px solid #edf0f4;
+  color: #344054;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.vd-delivery-table tbody tr:hover {
+  background: #fffdf7;
+}
+
+.vd-delivery-table td:first-child strong {
+  color: #202b3c;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.vd-delivery-table td:first-child small {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #edf1f7;
+  color: #5e6878;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.vd-delivery-input-wrap,
+.vd-delivery-days-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 132px;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid #dfe4eb;
+  border-radius: 7px;
+  background: #fff;
+  color: #7b8495;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.vd-delivery-input-wrap:focus-within,
+.vd-delivery-days-wrap:focus-within {
+  border-color: #e4ae21;
+  box-shadow: 0 0 0 3px rgba(245, 184, 46, 0.13);
+}
+
+.vd-delivery-input-wrap input,
+.vd-delivery-days-wrap input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #172033;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vd-delivery-input-wrap input::-webkit-inner-spin-button,
+.vd-delivery-input-wrap input::-webkit-outer-spin-button,
+.vd-delivery-days-wrap input::-webkit-inner-spin-button,
+.vd-delivery-days-wrap input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.vd-delivery-input-wrap input[type='number'],
+.vd-delivery-days-wrap input[type='number'] {
+  appearance: textfield;
+}
+
+.vd-delivery-days-wrap {
+  width: 112px;
+}
+
+.vd-delivery-days-wrap span {
+  flex: 0 0 auto;
+  color: #8993a2;
+  font-size: 10px;
+}
+
+.vd-delivery-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.vd-delivery-status.is-active {
+  background: #eaf8ef;
+  color: #187344;
+}
+
+.vd-delivery-status.is-inactive {
+  background: #f0f1f5;
+  color: #687386;
+}
+
+.vd-delivery-status.is-pending {
+  background: #fff5dc;
+  color: #956b08;
+}
+
+.vd-delivery-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.vd-delivery-save,
+.vd-delivery-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 33px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.vd-delivery-save {
+  border-color: #e8b52f;
+  background: #f5b82e;
+  color: #241b08;
+}
+
+.vd-delivery-save:hover:not(:disabled) {
+  border-color: #d99e12;
+  background: #edac18;
+}
+
+.vd-delivery-toggle.turn-off {
+  border-color: #f1d0d0;
+  background: #fff7f7;
+  color: #a33a3a;
+}
+
+.vd-delivery-toggle.turn-off:hover:not(:disabled) {
+  background: #ffeded;
+}
+
+.vd-delivery-toggle.turn-on {
+  border-color: #bfe4cc;
+  background: #f2fbf5;
+  color: #187344;
+}
+
+.vd-delivery-toggle.turn-on:hover:not(:disabled) {
+  background: #e5f7eb;
+}
+
+.vd-delivery-save:disabled,
+.vd-delivery-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.vd-delivery-button-spinner,
+.vd-delivery-spinner {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(17, 24, 39, 0.18);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: vd-delivery-spin 0.7s linear infinite;
+}
+
+.vd-delivery-spinner {
+  width: 23px;
+  height: 23px;
+  border: 3px solid #e6e9ef;
+  border-top-color: #e4ae21;
+}
+
+@keyframes vd-delivery-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vd-delivery-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 18px;
+  border-top: 1px solid #edf0f4;
+  background: #fffcf3;
+  color: #80621a;
+}
+
+.vd-delivery-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.vd-delivery-note p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.vd-delivery-loading,
+.vd-delivery-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 260px;
+  padding: 30px;
+  border: 1px solid #e7eaf0;
+  border-radius: 13px;
+  background: #fff;
+  color: #758094;
+  font-size: 13px;
+  text-align: center;
+}
+
+.vd-delivery-empty svg {
+  color: #b28a28;
+}
+
+.vd-delivery-empty h3 {
+  margin: 0;
+  color: #172033;
+  font-size: 17px;
+}
+
+.vd-delivery-empty p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.vd-delivery-no-results {
+  padding: 28px !important;
+  color: #8490a1 !important;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .vd-delivery-heading {
+    align-items: flex-start;
+  }
+
+  .vd-delivery-stats {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .vd-delivery-stat {
+    padding: 12px 14px;
+  }
+
+  .vd-delivery-rates-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .vd-delivery-search {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .vd-delivery-heading {
+    flex-direction: column;
+  }
+
+  .vd-delivery-refresh {
+    width: 100%;
+  }
+
+  .vd-delivery-location-panel {
+    gap: 11px;
+    padding: 14px;
+  }
+
+  .vd-delivery-panel-icon {
+    flex-basis: 39px;
+    width: 39px;
+    height: 39px;
+  }
+
+  .vd-delivery-rates-toolbar {
+    padding: 15px;
+  }
+
+  .vd-delivery-note {
+    padding: 12px 14px;
+  }
+}
+
+/* =========================================================
+   END: VALUEDAM-ADMIN-DELIVERY-RATES
+   ========================================================= */

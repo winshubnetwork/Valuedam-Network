@@ -1,1 +1,257 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="description" content="ValueDam Network helps businesses and individuals get digital, sales, sourcing and business tasks done."/><title>ValueDam Network</title><link rel="icon" href="/favicon.svg"/></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Default: Valuedam Network -->
+    <meta
+  name="description"
+  content="ValueDam Network helps businesses and individuals get digital, sales, sourcing and business tasks done."
+/>
+
+    <meta name="theme-color" content="#111827" />
+
+    <title>Valuedam Network | Connecting, Informing, and Empowering</title>
+
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="canonical" href="https://valuedam.com.ng/" />
+
+    <!-- Corporate social-sharing preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Valuedam Network" />
+    <meta
+      property="og:title"
+      content="Valuedam Network | Connecting, Informing, and Empowering"
+    />
+    <meta
+      property="og:description"
+      content="Discover Valuedam's digital solutions, business opportunities, services and smart commerce."
+    />
+    <meta property="og:url" content="https://valuedam.com.ng/" />
+    <meta
+      property="og:image"
+      content="https://valuedam.com.ng/valuedam-network-social-preview.png"
+    />
+    <meta
+      property="og:image:alt"
+      content="Valuedam Network - Connecting, Informing, and Empowering"
+    />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Valuedam Network | Connecting, Informing, and Empowering"
+    />
+    <meta
+      name="twitter:description"
+      content="Discover Valuedam's digital solutions, business opportunities, services and smart commerce."
+    />
+    <meta
+      name="twitter:image"
+      content="https://valuedam.com.ng/valuedam-network-social-preview.png"
+    />
+
+    <!-- Switch metadata for the Online Store -->
+    <script>
+      (function () {
+        const isStore = /^\/store(?:\/|$)/i.test(
+          window.location.pathname
+        );
+
+        if (!isStore) return;
+
+        const store = {
+          title: "Valuedam Online Store | Your One-Stop Shop",
+          description:
+            "Shop digital and physical products at Valuedam Online Store. Discover great deals on products, digital tools, domains, websites and more.",
+          url: "https://valuedam.com.ng/store",
+          image:
+            "https://valuedam.com.ng/valuedam-social-preview.png",
+          imageAlt:
+            "Valuedam Online Store - Your One-Stop Shop for Digital and Physical Products."
+        };
+
+        document.title = store.title;
+
+        function updateMeta(attribute, key, content) {
+          let element = document.querySelector(
+            'meta[' + attribute + '="' + key + '"]'
+          );
+
+          if (!element) {
+            element = document.createElement("meta");
+            element.setAttribute(attribute, key);
+            document.head.appendChild(element);
+          }
+
+          element.setAttribute("content", content);
+        }
+
+        updateMeta("name", "description", store.description);
+
+        updateMeta("property", "og:type", "website");
+        updateMeta("property", "og:site_name", "Valuedam Online Store");
+        updateMeta("property", "og:title", store.title);
+        updateMeta("property", "og:description", store.description);
+        updateMeta("property", "og:url", store.url);
+        updateMeta("property", "og:image", store.image);
+        updateMeta("property", "og:image:alt", store.imageAlt);
+
+        updateMeta("name", "twitter:card", "summary_large_image");
+        updateMeta("name", "twitter:title", store.title);
+        updateMeta("name", "twitter:description", store.description);
+        updateMeta("name", "twitter:image", store.image);
+
+        let canonical = document.querySelector(
+          'link[rel="canonical"]'
+        );
+
+        if (canonical) {
+          canonical.setAttribute("href", store.url);
+        }
+      })();
+    </script>
+
+    <style>
+      #valuedam-boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #111827;
+        color: #ffffff;
+        font-family: Arial, Helvetica, sans-serif;
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.3s ease, visibility 0.3s ease;
+      }
+
+      #valuedam-boot-loader.valuedam-boot-loader-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .valuedam-boot-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 15px;
+        padding: 24px;
+      }
+
+      .valuedam-boot-logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 62px;
+        height: 62px;
+        border-radius: 16px;
+        background: #f5b82e;
+        color: #111827;
+      }
+
+      .valuedam-boot-logo svg {
+        width: 34px;
+        height: 34px;
+        stroke: #111827;
+        stroke-width: 2.2;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .valuedam-boot-title {
+        margin: 0;
+        font-size: 25px;
+        font-weight: 800;
+        letter-spacing: -0.8px;
+      }
+
+      .valuedam-boot-title .valuedam-dot {
+        color: #f5b82e;
+      }
+
+      .valuedam-boot-subtitle {
+        margin: -7px 0 0;
+        color: #cbd5e1;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+
+      .valuedam-boot-message {
+        margin: 0;
+        color: #cbd5e1;
+        font-size: 13px;
+      }
+
+      .valuedam-boot-spinner {
+        width: 27px;
+        height: 27px;
+        margin-top: 8px;
+        border: 3px solid rgba(255, 255, 255, 0.2);
+        border-top-color: #f5b82e;
+        border-radius: 50%;
+        animation: valuedam-boot-spin 0.8s linear infinite;
+      }
+
+      @keyframes valuedam-boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .valuedam-boot-spinner {
+          animation: none;
+        }
+
+        #valuedam-boot-loader {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="valuedam-boot-loader" aria-live="polite">
+      <div class="valuedam-boot-content">
+
+        <div class="valuedam-boot-logo" aria-label="Valuedam logo">
+          <svg
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <path d="M5 8h14l1 12H4L5 8Z" />
+            <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+          </svg>
+        </div>
+
+        <h1 class="valuedam-boot-title">
+          Valuedam<span class="valuedam-dot">.</span>
+        </h1>
+
+        <p class="valuedam-boot-subtitle">Network</p>
+
+        <p class="valuedam-boot-message">
+          Getting things ready...
+        </p>
+
+        <div class="valuedam-boot-spinner"></div>
+
+      </div>
+    </div>
+
+    <div id="root"></div>
+
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

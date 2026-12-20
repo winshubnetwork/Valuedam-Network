@@ -1,4 +1,6 @@
+
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import RichTextEditor from '../../components/RichTextEditor';
 
@@ -40,8 +42,8 @@ export default function BlogAdmin() {
   async function loadData() {
     setLoading(true);
 
-    const [postsResult, categoriesResult] =
-      await Promise.all([
+    try {
+      const [postsResult, categoriesResult] = await Promise.all([
         supabase
           .from('blog_posts')
           .select('*')
@@ -53,17 +55,17 @@ export default function BlogAdmin() {
           .order('name', { ascending: true })
       ]);
 
-    if (postsResult.error) {
-      setMessage(postsResult.error.message);
-    }
+      if (postsResult.error) throw postsResult.error;
+      if (categoriesResult.error) throw categoriesResult.error;
 
-    if (categoriesResult.error) {
-      setMessage(categoriesResult.error.message);
+      setPosts(postsResult.data || []);
+      setCategories(categoriesResult.data || []);
+    } catch (error) {
+      console.error('Blog loading error:', error);
+      setMessage(error.message || 'Could not load blog data.');
+    } finally {
+      setLoading(false);
     }
-
-    setPosts(postsResult.data || []);
-    setCategories(categoriesResult.data || []);
-    setLoading(false);
   }
 
   function makeSlug(value) {
@@ -76,75 +78,53 @@ export default function BlogAdmin() {
   }
 
   function updateField(field, value) {
-    setForm(prev => ({
-      ...prev,
-      [field]: value
-    }));
+    setForm(prev => ({ ...prev, [field]: value }));
   }
 
   function handleTitleChange(value) {
     setForm(prev => ({
       ...prev,
       title: value,
-      slug: prev.id
-        ? prev.slug
-        : makeSlug(value)
+      slug: prev.id ? prev.slug : makeSlug(value)
     }));
   }
 
   function getChildren(parentId) {
-    return categories.filter(
-      category => category.parent_id === parentId
-    );
+    return categories.filter(category => category.parent_id === parentId);
   }
 
   const mainCategories = categories
     .filter(category => !category.parent_id)
-    .sort((a, b) =>
-      a.name.localeCompare(b.name)
-    );
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   function renderCategoryOptions() {
     const options = [];
 
     mainCategories.forEach(main => {
       options.push(
-        <option
-          key={main.id}
-          value={main.name}
-        >
+        <option key={main.id} value={main.name}>
           {main.name}
         </option>
       );
 
-      const children = getChildren(main.id)
-        .sort((a, b) =>
-          a.name.localeCompare(b.name)
-        );
-
-      children.forEach(child => {
-        options.push(
-          <option
-            key={child.id}
-            value={child.name}
-          >
-            — {child.name}
-          </option>
-        );
-      });
+      getChildren(main.id)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .forEach(child => {
+          options.push(
+            <option key={child.id} value={child.name}>
+              — {child.name}
+            </option>
+          );
+        });
     });
 
     return options;
   }
 
   function newPost() {
-    setForm(emptyForm);
+    setForm({ ...emptyForm });
     setMessage('');
-
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth'
-    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function editPost(post) {
@@ -155,18 +135,12 @@ export default function BlogAdmin() {
         ? post.tags.join(', ')
         : post.tags || '',
       published_at: post.published_at
-        ? new Date(post.published_at)
-            .toISOString()
-            .slice(0, 16)
+        ? new Date(post.published_at).toISOString().slice(0, 16)
         : ''
     });
 
     setMessage('');
-
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth'
-    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function savePost(e) {
@@ -190,97 +164,89 @@ export default function BlogAdmin() {
     setSaving(true);
     setMessage('');
 
-    const tags = form.tags
-      .split(',')
-      .map(tag => tag.trim())
-      .filter(Boolean);
+    try {
+      const tags = form.tags
+        .split(',')
+        .map(tag => tag.trim())
+        .filter(Boolean);
 
-    const postData = {
-      title: form.title.trim(),
-      slug: form.slug.trim(),
-      excerpt: form.excerpt.trim(),
-      content: form.content || '',
-      featured_image: form.featured_image.trim(),
-      image_alt: form.image_alt.trim(),
-      category: form.category,
-      tags,
-      seo_title: form.seo_title.trim(),
-      meta_description:
-        form.meta_description.trim(),
-      focus_keyword:
-        form.focus_keyword.trim(),
-      canonical_url:
-        form.canonical_url.trim(),
-      social_image:
-        form.social_image.trim(),
-      author: form.author.trim(),
-      status: form.status,
+      const timestamp = new Date().toISOString();
 
-      published_at:
-        form.status === 'published'
+      const postData = {
+        title: form.title.trim(),
+        slug: form.slug.trim(),
+        excerpt: form.excerpt.trim(),
+        content: form.content || '',
+        featured_image: form.featured_image.trim(),
+        image_alt: form.image_alt.trim(),
+        category: form.category,
+        tags,
+        seo_title: form.seo_title.trim(),
+        meta_description: form.meta_description.trim(),
+        focus_keyword: form.focus_keyword.trim(),
+        canonical_url: form.canonical_url.trim(),
+        social_image: form.social_image.trim(),
+        author: form.author.trim(),
+        status: form.status,
+        published_at: form.status === 'published'
           ? (
               form.published_at
-                ? new Date(
-                    form.published_at
-                  ).toISOString()
-                : new Date().toISOString()
+                ? new Date(form.published_at).toISOString()
+                : timestamp
             )
           : null,
+        featured: Boolean(form.featured),
+        whatsapp_number: form.whatsapp_number.trim(),
+        whatsapp_message: form.whatsapp_message.trim(),
+        updated_at: timestamp
+      };
 
-      featured: form.featured,
+      if (form.id) {
+        // Update and request the affected row.
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .update(postData)
+          .eq('id', form.id)
+          .select('id')
+          .maybeSingle();
 
-      whatsapp_number:
-        form.whatsapp_number.trim(),
+        if (error) throw error;
 
-      whatsapp_message:
-        form.whatsapp_message.trim(),
+        if (!data) {
+          throw new Error(
+            'No post was updated. Your admin permissions or the post record may need checking.'
+          );
+        }
+      } else {
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .insert(postData)
+          .select('id')
+          .single();
 
-      updated_at:
-        new Date().toISOString()
-    };
+        if (error) throw error;
+        if (!data) throw new Error('The new post could not be created.');
+      }
 
-    let error;
+      setMessage(
+        form.id
+          ? 'Blog post updated successfully.'
+          : 'Blog post created successfully.'
+      );
 
-    if (form.id) {
-      const result = await supabase
-        .from('blog_posts')
-        .update(postData)
-        .eq('id', form.id);
+      setForm({ ...emptyForm });
+      await loadData();
 
-      error = result.error;
-    } else {
-      const result = await supabase
-        .from('blog_posts')
-        .insert(postData);
-
-      error = result.error;
-    }
-
-    if (error) {
-      setMessage(error.message);
+    } catch (error) {
+      console.error('Error saving blog post:', error);
+      setMessage(error.message || 'The blog post could not be saved.');
+    } finally {
       setSaving(false);
-      return;
     }
-
-    setMessage(
-      form.id
-        ? 'Blog post updated successfully.'
-        : 'Blog post created successfully.'
-    );
-
-    setForm(emptyForm);
-
-    await loadData();
-
-    setSaving(false);
   }
 
   async function deletePost(id) {
-    if (
-      !window.confirm(
-        'Delete this blog post? This cannot be undone.'
-      )
-    ) {
+    if (!window.confirm('Delete this blog post? This cannot be undone.')) {
       return;
     }
 
@@ -295,36 +261,42 @@ export default function BlogAdmin() {
     }
 
     setMessage('Blog post deleted.');
-
     await loadData();
   }
 
   async function togglePublish(post) {
-    const newStatus =
-      post.status === 'published'
-        ? 'draft'
-        : 'published';
+    const newStatus = post.status === 'published' ? 'draft' : 'published';
 
-    const { error } = await supabase
+    const updateData = {
+      status: newStatus,
+      published_at: newStatus === 'published'
+        ? (post.published_at || new Date().toISOString())
+        : null,
+      updated_at: new Date().toISOString()
+    };
+
+    const { data, error } = await supabase
       .from('blog_posts')
-      .update({
-        status: newStatus,
-
-        published_at:
-          newStatus === 'published'
-            ? (
-                post.published_at ||
-                new Date().toISOString()
-              )
-            : null,
-
-        updated_at:
-          new Date().toISOString()
-      })
-      .eq('id', post.id);
+      .update(updateData)
+      .eq('id', post.id)
+      .select('id, status')
+      .maybeSingle();
 
     if (error) {
       setMessage(error.message);
+      console.error('Error changing blog post status:', error);
+      return;
+    }
+
+    if (!data) {
+      setMessage(
+        'The post status was not changed. Check your admin permissions and try again.'
+      );
+      return;
+    }
+
+    if (data.status !== newStatus) {
+      setMessage('The post status could not be confirmed. Please refresh and try again.');
       return;
     }
 
@@ -338,21 +310,14 @@ export default function BlogAdmin() {
   }
 
   function formatViews(value) {
-    const views = Number(value) || 0;
-
-    return new Intl.NumberFormat().format(views);
+    return new Intl.NumberFormat().format(Number(value) || 0);
   }
 
   function formatDate(value) {
-    if (!value) {
-      return '—';
-    }
+    if (!value) return '—';
 
     const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return '—';
-    }
+    if (Number.isNaN(date.getTime())) return '—';
 
     return date.toLocaleDateString(undefined, {
       day: 'numeric',
@@ -361,395 +326,137 @@ export default function BlogAdmin() {
     });
   }
 
-  /*
-   * BLOG ANALYTICS
-   */
-
   const analytics = useMemo(() => {
-    const totalArticles = posts.length;
-
-    const publishedArticles = posts.filter(
-      post => post.status === 'published'
-    ).length;
-
-    const draftArticles = posts.filter(
-      post => post.status !== 'published'
-    ).length;
-
-    const featuredArticles = posts.filter(
-      post => post.featured === true
-    ).length;
+    const published = posts.filter(post => post.status === 'published');
 
     const totalViews = posts.reduce(
-      (total, post) =>
-        total + (Number(post.views) || 0),
+      (total, post) => total + (Number(post.views) || 0),
       0
     );
 
-    const publishedViews = posts
-      .filter(post => post.status === 'published')
-      .reduce(
-        (total, post) =>
-          total + (Number(post.views) || 0),
-        0
-      );
-
-    const averageViews =
-      publishedArticles > 0
-        ? Math.round(
-            publishedViews / publishedArticles
-          )
-        : 0;
-
-    const topPosts = [...posts]
-      .filter(post => post.status === 'published')
-      .sort(
-        (a, b) =>
-          (Number(b.views) || 0) -
-          (Number(a.views) || 0)
-      )
-      .slice(0, 5);
+    const publishedViews = published.reduce(
+      (total, post) => total + (Number(post.views) || 0),
+      0
+    );
 
     return {
-      totalArticles,
-      publishedArticles,
-      draftArticles,
-      featuredArticles,
+      totalArticles: posts.length,
+      publishedArticles: published.length,
+      draftArticles: posts.length - published.length,
+      featuredArticles: posts.filter(post => post.featured === true).length,
       totalViews,
-      publishedViews,
-      averageViews,
-      topPosts
+      averageViews: published.length
+        ? Math.round(publishedViews / published.length)
+        : 0,
+      topPosts: [...published]
+        .sort((a, b) => (Number(b.views) || 0) - (Number(a.views) || 0))
+        .slice(0, 5)
     };
   }, [posts]);
 
-  return (
-    <section className="admin-section">
-
-      {/* PAGE HEADER */}
-
-      <div className="admin-page-header">
-
-        <div>
-          <span className="eyebrow">
-            CONTENT MANAGEMENT
-          </span>
-
-          <h2>
-            Blog
-          </h2>
-
-          <p>
-            Create, edit, publish and manage
-            your articles.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          className="btn primary"
-          onClick={newPost}
-        >
-          + New Post
-        </button>
-
-      </div>
-
-      {/* MESSAGE */}
-
-      {message && (
-        <div className="admin-message">
-          {message}
-        </div>
-      )}
-
-      {/* =====================================================
-          BLOG ANALYTICS
-          ===================================================== */}
-
-      {!loading && (
-        <div
-          className="admin-card"
+  function PublishedTitle({ post }) {
+    if (post.status === 'published' && post.slug) {
+      return (
+        <Link
+          to={`/blog/${post.slug}`}
+          target="_blank"
+          rel="noopener noreferrer"
           style={{
-            marginBottom: '24px'
+            color: 'inherit',
+            textDecoration: 'none',
+            fontWeight: 700
           }}
         >
+          {post.title}
+        </Link>
+      );
+    }
 
+    return <strong>{post.title}</strong>;
+  }
+
+  return (
+    <section className="admin-section">
+      <div className="admin-page-header">
+        <div>
+          <span className="eyebrow">CONTENT MANAGEMENT</span>
+          <h2>Blog</h2>
+          <p>Create, edit, publish and manage your articles.</p>
+        </div>
+
+        <button type="button" className="btn primary" onClick={newPost}>
+          + New Post
+        </button>
+      </div>
+
+      {message && <div className="admin-message">{message}</div>}
+
+      {!loading && (
+        <div className="admin-card" style={{ marginBottom: 24 }}>
           <div className="card-title">
-
             <div>
-              <h2>
-                Blog Overview
-              </h2>
-
-              <p>
-                Quick statistics for your articles and readership.
-              </p>
+              <h2>Blog Overview</h2>
+              <p>Quick statistics for your articles and readership.</p>
             </div>
-
           </div>
 
-          <div
-            className="admin-form-grid"
-            style={{
-              marginTop: '20px'
-            }}
-          >
-
-            <div
-              style={{
-                padding: '20px',
-                border: '1px solid rgba(0,0,0,0.08)',
-                borderRadius: '12px'
-              }}
-            >
-              <small>
-                Total Articles
-              </small>
-
-              <h2
+          <div className="admin-form-grid" style={{ marginTop: 20 }}>
+            {[
+              ['Total Articles', analytics.totalArticles, 'All saved articles'],
+              ['Published', analytics.publishedArticles, 'Publicly available'],
+              ['Drafts', analytics.draftArticles, 'Not publicly visible'],
+              ['Featured', analytics.featuredArticles, 'Featured articles'],
+              ['Total Views', formatViews(analytics.totalViews), 'Across all articles'],
+              ['Average Views', formatViews(analytics.averageViews), 'Per published article']
+            ].map(([label, value, description]) => (
+              <div
+                key={label}
                 style={{
-                  margin: '6px 0 0'
+                  padding: 20,
+                  border: '1px solid rgba(0,0,0,0.08)',
+                  borderRadius: 12
                 }}
               >
-                {analytics.totalArticles}
-              </h2>
-
-              <small>
-                All saved articles
-              </small>
-            </div>
-
-            <div
-              style={{
-                padding: '20px',
-                border: '1px solid rgba(0,0,0,0.08)',
-                borderRadius: '12px'
-              }}
-            >
-              <small>
-                Published
-              </small>
-
-              <h2
-                style={{
-                  margin: '6px 0 0'
-                }}
-              >
-                {analytics.publishedArticles}
-              </h2>
-
-              <small>
-                Publicly available
-              </small>
-            </div>
-
-            <div
-              style={{
-                padding: '20px',
-                border: '1px solid rgba(0,0,0,0.08)',
-                borderRadius: '12px'
-              }}
-            >
-              <small>
-                Drafts
-              </small>
-
-              <h2
-                style={{
-                  margin: '6px 0 0'
-                }}
-              >
-                {analytics.draftArticles}
-              </h2>
-
-              <small>
-                Not publicly visible
-              </small>
-            </div>
-
-            <div
-              style={{
-                padding: '20px',
-                border: '1px solid rgba(0,0,0,0.08)',
-                borderRadius: '12px'
-              }}
-            >
-              <small>
-                Featured
-              </small>
-
-              <h2
-                style={{
-                  margin: '6px 0 0'
-                }}
-              >
-                {analytics.featuredArticles}
-              </h2>
-
-              <small>
-                Featured articles
-              </small>
-            </div>
-
-            <div
-              style={{
-                padding: '20px',
-                border: '1px solid rgba(0,0,0,0.08)',
-                borderRadius: '12px'
-              }}
-            >
-              <small>
-                Total Views
-              </small>
-
-              <h2
-                style={{
-                  margin: '6px 0 0'
-                }}
-              >
-                {formatViews(
-                  analytics.totalViews
-                )}
-              </h2>
-
-              <small>
-                Across all articles
-              </small>
-            </div>
-
-            <div
-              style={{
-                padding: '20px',
-                border: '1px solid rgba(0,0,0,0.08)',
-                borderRadius: '12px'
-              }}
-            >
-              <small>
-                Average Views
-              </small>
-
-              <h2
-                style={{
-                  margin: '6px 0 0'
-                }}
-              >
-                {formatViews(
-                  analytics.averageViews
-                )}
-              </h2>
-
-              <small>
-                Per published article
-              </small>
-            </div>
-
+                <small>{label}</small>
+                <h2 style={{ margin: '6px 0' }}>{value}</h2>
+                <small>{description}</small>
+              </div>
+            ))}
           </div>
-
-          {/* TOP ARTICLES */}
 
           {analytics.topPosts.length > 0 && (
-            <div
-              style={{
-                marginTop: '28px'
-              }}
-            >
+            <div style={{ marginTop: 28 }}>
+              <h3>Top Articles by Views</h3>
+              <p>Your most viewed published articles.</p>
 
-              <div
-                style={{
-                  marginBottom: '14px'
-                }}
-              >
-                <h3
-                  style={{
-                    marginBottom: '4px'
-                  }}
-                >
-                  Top Articles by Views
-                </h3>
-
-                <p>
-                  Your most viewed published articles.
-                </p>
-              </div>
-
-              <div
-                className="admin-post-list"
-              >
-
-                {analytics.topPosts.map(
-                  (post, index) => (
-                    <div
-                      key={post.id}
-                      className="admin-post-row"
-                    >
-
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: '12px',
-                          alignItems: 'center'
-                        }}
-                      >
-
-                        <strong
-                          style={{
-                            minWidth: '28px'
-                          }}
-                        >
-                          #{index + 1}
-                        </strong>
-
+              <div className="admin-post-list">
+                {analytics.topPosts.map((post, index) => (
+                  <div key={post.id} className="admin-post-row">
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                      <strong style={{ minWidth: 28 }}>#{index + 1}</strong>
+                      <div>
+                        <strong><PublishedTitle post={post} /></strong>
                         <div>
-                          <strong>
-                            {post.title}
-                          </strong>
-
-                          <div>
-                            <small>
-                              {post.category ||
-                                'Uncategorized'}
-                              {' • '}
-                              Published{' '}
-                              {formatDate(
-                                post.published_at
-                              )}
-                            </small>
-                          </div>
+                          <small>
+                            {post.category || 'Uncategorized'}
+                            {' • '}Published {formatDate(post.published_at)}
+                          </small>
                         </div>
-
                       </div>
-
-                      <strong>
-                        👁 {formatViews(post.views)}
-                      </strong>
-
                     </div>
-                  )
-                )}
-
+                    <strong>👁 {formatViews(post.views)}</strong>
+                  </div>
+                ))}
               </div>
-
             </div>
           )}
-
         </div>
       )}
 
-      {/* =====================================================
-          CREATE / EDIT POST
-          ===================================================== */}
-
       <div className="admin-card">
-
         <div className="card-title">
-
           <div>
-            <h2>
-              {form.id
-                ? 'Edit Blog Post'
-                : 'Create Blog Post'}
-            </h2>
-
+            <h2>{form.id ? 'Edit Blog Post' : 'Create Blog Post'}</h2>
             <p>
               {form.id
                 ? 'Update the details of this article.'
@@ -758,605 +465,289 @@ export default function BlogAdmin() {
           </div>
 
           {form.id && (
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={newPost}
-            >
+            <button type="button" className="btn secondary" onClick={newPost}>
               + New Post
             </button>
           )}
-
         </div>
 
         <form onSubmit={savePost}>
-
-          {/* =================================================
-              POST INFORMATION
-              ================================================= */}
-
           <div className="blog-admin-section">
-
             <div className="blog-admin-section-header">
               <div>
-                <span className="blog-admin-section-number">
-                  01
-                </span>
-
+                <span className="blog-admin-section-number">01</span>
                 <div>
-                  <h3>
-                    Post Information
-                  </h3>
-
-                  <p>
-                    Basic information about your article.
-                  </p>
+                  <h3>Post Information</h3>
+                  <p>Basic information about your article.</p>
                 </div>
               </div>
             </div>
 
             <div className="admin-form-grid">
-
               <div>
-                <label>
-                  Title
-                </label>
-
+                <label>Title</label>
                 <input
                   value={form.title}
-                  onChange={e =>
-                    handleTitleChange(
-                      e.target.value
-                    )
-                  }
+                  onChange={e => handleTitleChange(e.target.value)}
                   placeholder="Enter your article title"
                 />
               </div>
 
               <div>
-                <label>
-                  Slug
-                </label>
-
+                <label>Slug</label>
                 <input
                   value={form.slug}
-                  onChange={e =>
-                    updateField(
-                      'slug',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('slug', e.target.value)}
                   placeholder="article-title"
                 />
-
-                <small>
-                  Used in the article URL.
-                </small>
+                <small>Used in the article URL.</small>
               </div>
 
               <div>
-                <label>
-                  Category
-                </label>
-
+                <label>Category</label>
                 <select
                   value={form.category}
-                  onChange={e =>
-                    updateField(
-                      'category',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('category', e.target.value)}
                 >
-                  <option value="">
-                    Select category
-                  </option>
-
+                  <option value="">Select category</option>
                   {renderCategoryOptions()}
                 </select>
-
-                <small>
-                  Main categories and subcategories
-                  are shown together.
-                </small>
+                <small>Main categories and subcategories are shown together.</small>
               </div>
 
               <div>
-                <label>
-                  Author
-                </label>
-
+                <label>Author</label>
                 <input
                   value={form.author}
-                  onChange={e =>
-                    updateField(
-                      'author',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('author', e.target.value)}
                   placeholder="Author name"
                 />
               </div>
-
             </div>
 
             <div className="blog-admin-full-field">
-
-              <label>
-                Excerpt
-              </label>
-
+              <label>Excerpt</label>
               <textarea
                 rows="4"
                 value={form.excerpt}
-                onChange={e =>
-                  updateField(
-                    'excerpt',
-                    e.target.value
-                  )
-                }
+                onChange={e => updateField('excerpt', e.target.value)}
                 placeholder="Write a short description that will appear on blog cards and search results."
               />
-
-              <small>
-                Keep this short and interesting.
-              </small>
-
+              <small>Keep this short and interesting.</small>
             </div>
-
           </div>
 
-          {/* =================================================
-              ARTICLE CONTENT
-              ================================================= */}
-
           <div className="blog-admin-section">
-
             <div className="blog-admin-section-header">
               <div>
-                <span className="blog-admin-section-number">
-                  02
-                </span>
-
+                <span className="blog-admin-section-number">02</span>
                 <div>
-                  <h3>
-                    Article Content
-                  </h3>
-
-                  <p>
-                    Write and format the full article.
-                  </p>
+                  <h3>Article Content</h3>
+                  <p>Write and format the full article.</p>
                 </div>
               </div>
             </div>
 
             <div className="blog-admin-content-editor">
-
-              <label>
-                Article Content
-              </label>
-
+              <label>Article Content</label>
               <RichTextEditor
                 value={form.content}
-                onChange={value =>
-                  updateField(
-                    'content',
-                    value
-                  )
-                }
+                onChange={value => updateField('content', value)}
               />
-
             </div>
 
             <div className="blog-admin-full-field">
-
-              <label>
-                Tags
-              </label>
-
+              <label>Tags</label>
               <input
                 value={form.tags}
-                onChange={e =>
-                  updateField(
-                    'tags',
-                    e.target.value
-                  )
-                }
+                onChange={e => updateField('tags', e.target.value)}
                 placeholder="business, money, technology, entrepreneurship"
               />
-
-              <small>
-                Separate multiple tags with commas.
-              </small>
-
+              <small>Separate multiple tags with commas.</small>
             </div>
-
           </div>
 
-          {/* =================================================
-              MEDIA
-              ================================================= */}
-
           <div className="blog-admin-section">
-
             <div className="blog-admin-section-header">
               <div>
-                <span className="blog-admin-section-number">
-                  03
-                </span>
-
+                <span className="blog-admin-section-number">03</span>
                 <div>
-                  <h3>
-                    Media
-                  </h3>
-
-                  <p>
-                    Add images used by the article.
-                  </p>
+                  <h3>Media</h3>
+                  <p>Add images used by the article.</p>
                 </div>
               </div>
             </div>
 
             <div className="admin-form-grid">
-
               <div>
-                <label>
-                  Featured Image URL
-                </label>
-
+                <label>Featured Image URL</label>
                 <input
                   value={form.featured_image}
-                  onChange={e =>
-                    updateField(
-                      'featured_image',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('featured_image', e.target.value)}
                   placeholder="https://example.com/image.jpg"
                 />
-
-                <small>
-                  Main image displayed with the article.
-                </small>
+                <small>Main image displayed with the article.</small>
               </div>
 
               <div>
-                <label>
-                  Image Alt Text
-                </label>
-
+                <label>Image Alt Text</label>
                 <input
                   value={form.image_alt}
-                  onChange={e =>
-                    updateField(
-                      'image_alt',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('image_alt', e.target.value)}
                   placeholder="Describe what the image shows"
                 />
-
-                <small>
-                  Helps accessibility and SEO.
-                </small>
+                <small>Helps accessibility and SEO.</small>
               </div>
 
               <div>
-                <label>
-                  Social Image URL
-                </label>
-
+                <label>Social Image URL</label>
                 <input
                   value={form.social_image}
-                  onChange={e =>
-                    updateField(
-                      'social_image',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('social_image', e.target.value)}
                   placeholder="https://example.com/social-image.jpg"
                 />
-
-                <small>
-                  Image used when the article is shared
-                  on social platforms.
-                </small>
+                <small>Image used when the article is shared on social platforms.</small>
               </div>
-
             </div>
-
           </div>
 
-          {/* =================================================
-              PUBLISHING
-              ================================================= */}
-
           <div className="blog-admin-section">
-
             <div className="blog-admin-section-header">
               <div>
-                <span className="blog-admin-section-number">
-                  04
-                </span>
-
+                <span className="blog-admin-section-number">04</span>
                 <div>
-                  <h3>
-                    Publishing
-                  </h3>
-
-                  <p>
-                    Control when and how the article appears.
-                  </p>
+                  <h3>Publishing</h3>
+                  <p>Control when and how the article appears.</p>
                 </div>
               </div>
             </div>
 
             <div className="admin-form-grid">
-
               <div>
-                <label>
-                  Status
-                </label>
-
+                <label>Status</label>
                 <select
                   value={form.status}
-                  onChange={e =>
-                    updateField(
-                      'status',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('status', e.target.value)}
                 >
-                  <option value="draft">
-                    Draft
-                  </option>
-
-                  <option value="published">
-                    Published
-                  </option>
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
                 </select>
-
-                <small>
-                  Draft posts are not publicly visible.
-                </small>
+                <small>Draft posts are not publicly visible.</small>
               </div>
 
               <div>
-                <label>
-                  Publish Date
-                </label>
-
+                <label>Publish Date</label>
                 <input
                   type="datetime-local"
                   value={form.published_at}
-                  onChange={e =>
-                    updateField(
-                      'published_at',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('published_at', e.target.value)}
                 />
-
-                <small>
-                  Leave empty to publish immediately.
-                </small>
+                <small>Leave empty to publish immediately.</small>
               </div>
-
             </div>
 
-            <label
-              style={{
-                display: 'flex',
-                gap: '10px',
-                alignItems: 'center',
-                marginTop: '18px'
-              }}
-            >
+            <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 18 }}>
               <input
                 type="checkbox"
-                checked={form.featured}
-                onChange={e =>
-                  updateField(
-                    'featured',
-                    e.target.checked
-                  )
-                }
+                checked={Boolean(form.featured)}
+                onChange={e => updateField('featured', e.target.checked)}
               />
-
-              <span>
-                Featured article
-              </span>
+              <span>Featured article</span>
             </label>
-
           </div>
 
-          {/* =================================================
-              WHATSAPP
-              ================================================= */}
-
           <div className="blog-admin-section">
-
             <div className="blog-admin-section-header">
               <div>
-                <span className="blog-admin-section-number">
-                  05
-                </span>
-
+                <span className="blog-admin-section-number">05</span>
                 <div>
-                  <h3>
-                    WhatsApp
-                  </h3>
-
-                  <p>
-                    Add a WhatsApp contact option for this article.
-                  </p>
+                  <h3>WhatsApp</h3>
+                  <p>Add a WhatsApp contact option for this article.</p>
                 </div>
               </div>
             </div>
 
             <div className="admin-form-grid">
-
               <div>
-                <label>
-                  WhatsApp Number
-                </label>
-
+                <label>WhatsApp Number</label>
                 <input
                   value={form.whatsapp_number}
-                  onChange={e =>
-                    updateField(
-                      'whatsapp_number',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('whatsapp_number', e.target.value)}
                   placeholder="2348012345678"
                 />
-
-                <small>
-                  Use international format without +.
-                </small>
+                <small>Use international format without +.</small>
               </div>
 
               <div>
-                <label>
-                  WhatsApp Message
-                </label>
-
+                <label>WhatsApp Message</label>
                 <input
                   value={form.whatsapp_message}
-                  onChange={e =>
-                    updateField(
-                      'whatsapp_message',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('whatsapp_message', e.target.value)}
                   placeholder="Hello, I am interested in this article..."
                 />
               </div>
-
             </div>
-
           </div>
 
-          {/* =================================================
-              SEO
-              ================================================= */}
-
           <div className="blog-admin-section">
-
             <div className="blog-admin-section-header">
               <div>
-                <span className="blog-admin-section-number">
-                  06
-                </span>
-
+                <span className="blog-admin-section-number">06</span>
                 <div>
-                  <h3>
-                    Search Engine Optimization
-                  </h3>
-
-                  <p>
-                    Optimize how this article appears
-                    in search engines.
-                  </p>
+                  <h3>Search Engine Optimization</h3>
+                  <p>Optimize how this article appears in search engines.</p>
                 </div>
               </div>
             </div>
 
             <div className="admin-form-grid">
-
               <div>
-                <label>
-                  SEO Title
-                </label>
-
+                <label>SEO Title</label>
                 <input
                   value={form.seo_title}
-                  onChange={e =>
-                    updateField(
-                      'seo_title',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('seo_title', e.target.value)}
                   placeholder="SEO-friendly page title"
                 />
               </div>
 
               <div>
-                <label>
-                  Focus Keyword
-                </label>
-
+                <label>Focus Keyword</label>
                 <input
                   value={form.focus_keyword}
-                  onChange={e =>
-                    updateField(
-                      'focus_keyword',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('focus_keyword', e.target.value)}
                   placeholder="main keyword"
                 />
               </div>
 
               <div>
-                <label>
-                  Canonical URL
-                </label>
-
+                <label>Canonical URL</label>
                 <input
                   value={form.canonical_url}
-                  onChange={e =>
-                    updateField(
-                      'canonical_url',
-                      e.target.value
-                    )
-                  }
+                  onChange={e => updateField('canonical_url', e.target.value)}
                   placeholder="https://valuedam.com.ng/blog/article-title"
                 />
-
-                <small>
-                  Optional canonical URL for SEO.
-                </small>
+                <small>Optional canonical URL for SEO.</small>
               </div>
-
             </div>
 
             <div className="blog-admin-full-field">
-
-              <label>
-                Meta Description
-              </label>
-
+              <label>Meta Description</label>
               <textarea
                 rows="4"
                 value={form.meta_description}
-                onChange={e =>
-                  updateField(
-                    'meta_description',
-                    e.target.value
-                  )
-                }
+                onChange={e => updateField('meta_description', e.target.value)}
                 placeholder="Write a compelling description for search engine results."
               />
-
             </div>
-
           </div>
 
-          {/* =================================================
-              SAVE ACTIONS
-              ================================================= */}
-
           <div className="blog-admin-save-bar">
-
             <div>
               <strong>
                 {form.id
                   ? 'Ready to update this article?'
                   : 'Ready to publish your article?'}
               </strong>
-
               <span>
                 {form.status === 'published'
                   ? 'This article will be publicly available.'
@@ -1365,7 +756,6 @@ export default function BlogAdmin() {
             </div>
 
             <div className="blog-admin-save-actions">
-
               {form.id && (
                 <button
                   type="button"
@@ -1376,11 +766,7 @@ export default function BlogAdmin() {
                 </button>
               )}
 
-              <button
-                type="submit"
-                className="btn primary"
-                disabled={saving}
-              >
+              <button type="submit" className="btn primary" disabled={saving}>
                 {saving
                   ? 'Saving...'
                   : form.id
@@ -1389,140 +775,61 @@ export default function BlogAdmin() {
                       ? 'Publish Post'
                       : 'Save Draft'}
               </button>
-
             </div>
-
           </div>
-
         </form>
-
       </div>
 
-      {/* =====================================================
-          EXISTING POSTS
-          ===================================================== */}
-
       <div className="admin-card">
-
         <div className="card-title">
-
           <div>
-            <h2>
-              Existing Posts
-            </h2>
-
-            <p>
-              Manage articles already saved in your blog.
-            </p>
+            <h2>Existing Posts</h2>
+            <p>Manage articles already saved in your blog.</p>
           </div>
-
-          <span>
-            {posts.length} post
-            {posts.length === 1 ? '' : 's'}
-          </span>
-
+          <span>{posts.length} post{posts.length === 1 ? '' : 's'}</span>
         </div>
 
         {loading ? (
-          <p>
-            Loading posts...
-          </p>
+          <p>Loading posts...</p>
         ) : posts.length === 0 ? (
-          <div
-            style={{
-              padding: '30px 10px',
-              textAlign: 'center'
-            }}
-          >
-            <strong>
-              No blog posts yet.
-            </strong>
-
-            <p>
-              Create your first article using
-              the form above.
-            </p>
+          <div style={{ padding: '30px 10px', textAlign: 'center' }}>
+            <strong>No blog posts yet.</strong>
+            <p>Create your first article using the form above.</p>
           </div>
         ) : (
           <div className="admin-post-list">
-
             {posts.map(post => (
-
-              <div
-                key={post.id}
-                className="admin-post-row"
-              >
-
+              <div key={post.id} className="admin-post-row">
                 <div>
+                  <strong><PublishedTitle post={post} /></strong>
 
-                  <strong>
-                    {post.title}
-                  </strong>
-
-                  <div
-                    style={{
-                      marginTop: '5px'
-                    }}
-                  >
+                  <div style={{ marginTop: 5 }}>
                     <small>
-                      {post.category ||
-                        'Uncategorized'}
-                      {' • '}
-                      {post.status}
-
-                      {post.featured
-                        ? ' • Featured'
-                        : ''}
+                      {post.category || 'Uncategorized'}
+                      {' • '}{post.status}
+                      {post.featured ? ' • Featured' : ''}
                     </small>
                   </div>
 
-                  {/* VIEW COUNT */}
+                  <div style={{
+                    display: 'flex',
+                    gap: 14,
+                    flexWrap: 'wrap',
+                    marginTop: 8
+                  }}>
+                    <small>👁 <strong>{formatViews(post.views)}</strong> views</small>
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '14px',
-                      flexWrap: 'wrap',
-                      marginTop: '8px'
-                    }}
-                  >
-
-                    <small>
-                      👁{' '}
-                      <strong>
-                        {formatViews(post.views)}
-                      </strong>{' '}
-                      views
-                    </small>
-
-                    {post.status === 'published' &&
-                      post.published_at && (
-                        <small>
-                          Published{' '}
-                          {formatDate(
-                            post.published_at
-                          )}
-                        </small>
-                      )}
-
+                    {post.status === 'published' && post.published_at && (
+                      <small>Published {formatDate(post.published_at)}</small>
+                    )}
                   </div>
-
                 </div>
 
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: '8px',
-                    flexWrap: 'wrap'
-                  }}
-                >
-
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     className="btn secondary"
-                    onClick={() =>
-                      editPost(post)
-                    }
+                    onClick={() => editPost(post)}
                   >
                     Edit
                   </button>
@@ -1530,36 +837,24 @@ export default function BlogAdmin() {
                   <button
                     type="button"
                     className="btn secondary"
-                    onClick={() =>
-                      togglePublish(post)
-                    }
+                    onClick={() => togglePublish(post)}
                   >
-                    {post.status === 'published'
-                      ? 'Unpublish'
-                      : 'Publish'}
+                    {post.status === 'published' ? 'Unpublish' : 'Publish'}
                   </button>
 
                   <button
                     type="button"
                     className="btn danger"
-                    onClick={() =>
-                      deletePost(post.id)
-                    }
+                    onClick={() => deletePost(post.id)}
                   >
                     Delete
                   </button>
-
                 </div>
-
               </div>
-
             ))}
-
           </div>
         )}
-
       </div>
-
     </section>
   );
 }

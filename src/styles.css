@@ -761,3 +761,79 @@
   }
 
 }
+
+/* ==========================================================
+   VALUEDAM - NAVIGATION AND LOADING EXPERIENCE
+========================================================== */
+
+.valuedam-route-loading {
+  min-height: 40vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 40px 20px;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.valuedam-route-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #f5b82e;
+  border-radius: 50%;
+  animation: valuedam-route-spin 0.75s linear infinite;
+}
+
+@keyframes valuedam-route-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Slim navigation progress indicator */
+
+.valuedam-navigation-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 999998;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  background: rgba(245, 184, 46, 0.2);
+}
+
+.valuedam-navigation-progress::after {
+  content: "";
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: #f5b82e;
+  animation: valuedam-navigation-progress 1.1s ease-in-out infinite;
+}
+
+@keyframes valuedam-navigation-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .valuedam-route-spinner,
+  .valuedam-navigation-progress::after {
+    animation: none;
+  }
+}

@@ -1,0 +1,24 @@
+
+/* ===== BEGIN PAYSTACK CHECKOUT INTEGRATION ===== */
+.store-checkout-paystack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.store-checkout-paystack-actions > button {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+@media (max-width: 520px) {
+  .store-checkout-paystack-actions {
+    flex-direction: column;
+  }
+
+  .store-checkout-paystack-actions > button {
+    width: 100%;
+  }
+}
+/* ===== END PAYSTACK CHECKOUT INTEGRATION ===== */

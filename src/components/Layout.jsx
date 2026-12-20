@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { ShoppingBag } from "lucide-react";
 import { captureAffiliateReferral } from "../store/affiliateTracking";
 
 export default function Layout() {
@@ -34,21 +35,62 @@ export default function Layout() {
     { to: "/contact", label: "Contact" },
   ];
 
+  const brandMarkStyle = {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    width: "43px",
+    height: "43px",
+    minWidth: "43px",
+    borderRadius: "13px",
+    background: "#f5b82e",
+    color: "#111827",
+  };
+
+  const BrandLogo = ({ footer = false }) => (
+    <Link
+      to="/"
+      className={`brand${footer ? " footer-brand" : ""}`}
+      aria-label="Valuedam home"
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "10px",
+        textDecoration: "none",
+      }}
+    >
+      <span className="brand-mark" style={brandMarkStyle}>
+        <ShoppingBag
+          size={25}
+          strokeWidth={2.2}
+          aria-hidden="true"
+        />
+      </span>
+
+      <span
+        className="valuedam-wordmark"
+        style={{
+          display: "inline-flex",
+          alignItems: "baseline",
+          fontSize: "24px",
+          fontWeight: 800,
+          letterSpacing: "-0.9px",
+          lineHeight: 1,
+          color: "inherit",
+          whiteSpace: "nowrap",
+        }}
+      >
+        Valuedam<span style={{ color: "#f5b82e" }}>.</span>
+      </span>
+    </Link>
+  );
+
   return (
     <div className="site">
       <header className="header">
         <div className="container nav">
-          <Link
-            to="/"
-            className="brand"
-            aria-label="Valuedam Network home"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="brand-mark">V</span>
-            <span>
-              Valuedam <b>Network</b>
-            </span>
-          </Link>
+          <BrandLogo />
 
           <button
             type="button"
@@ -109,12 +151,7 @@ export default function Layout() {
       <footer className="footer">
         <div className="container footer-grid">
           <div className="footer-intro">
-            <Link to="/" className="brand footer-brand">
-              <span className="brand-mark">V</span>
-              <span>
-                Valuedam <b>Network</b>
-              </span>
-            </Link>
+            <BrandLogo footer />
 
             <p>
               Connecting, informing, and empowering businesses and individuals
@@ -149,6 +186,7 @@ export default function Layout() {
           <span>
             © {new Date().getFullYear()} Valuedam Network. All rights reserved.
           </span>
+
           <Link to="/store" className="footer-bottom-store">
             Visit Store
           </Link>
@@ -346,6 +384,10 @@ export default function Layout() {
         }
 
         @media (max-width: 520px) {
+          .valuedam-wordmark {
+            font-size: 21px !important;
+          }
+
           .footer-grid {
             grid-template-columns: 1fr 1fr;
             gap: 26px 18px;

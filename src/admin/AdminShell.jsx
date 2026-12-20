@@ -41,10 +41,21 @@ const NAV_SECTIONS = [
     links: [
       { label: 'Store Products', to: '/admin/store/products', icon: '▣' },
       { label: 'Store Orders', to: '/admin/store/orders', icon: '☷' },
+      { label: 'Product Reviews', to: '/admin/store/reviews', icon: '☆' },
       {
         label: 'Payment Settings',
         to: '/admin/store/payment-settings',
         icon: '₦',
+      },
+      {
+        label: 'Store Homepage CMS',
+        to: '/admin/store/homepage',
+        icon: '▤',
+      },
+      {
+        label: 'Delivery Rates',
+        to: '/admin/store/delivery-rates',
+        icon: '🚚',
       },
     ],
   },
@@ -159,12 +170,10 @@ export default function AdminShell() {
     };
   }, [navigate]);
 
-  // Close the mobile navigation after visiting another page.
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
-  // Close the mobile navigation with the Escape key.
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;
 
@@ -181,7 +190,6 @@ export default function AdminShell() {
     };
   }, [mobileMenuOpen]);
 
-  // Prevent background page scrolling while the mobile drawer is open.
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;
 
@@ -410,7 +418,6 @@ export default function AdminShell() {
           --vd-admin-yellow: #f5b82e;
           --vd-admin-dark: #111827;
           --vd-admin-sidebar-width: 276px;
-
           display: flex;
           width: 100%;
           min-height: 100vh;

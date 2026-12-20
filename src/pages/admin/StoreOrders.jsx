@@ -22,6 +22,8 @@ import {
   Eye,
   FileCheck,
   FileWarning,
+  Copy,
+  Star,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
@@ -927,6 +929,8 @@ export default function StoreOrders() {
   const [reviewingProofs, setReviewingProofs] = useState({});
   const [proofNotes, setProofNotes] = useState({});
   const [openingProofs, setOpeningProofs] = useState({});
+  const [creatingReviewLinks, setCreatingReviewLinks] = useState({});
+  const [reviewLinkData, setReviewLinkData] = useState(null);
 
   const loadOrders = useCallback(async (showRefresh = false) => {
     if (showRefresh) {
@@ -1285,6 +1289,64 @@ export default function StoreOrders() {
         ...current,
         [order.id]: false,
       }));
+    }
+  };
+
+  const generateGuestReviewLink = async (order) => {
+    if (!order?.id) return;
+
+    const isEligible =
+      String(order.payment_status || '').toLowerCase() === 'paid' &&
+      String(order.order_status || '').toLowerCase() === 'delivered';
+
+    if (!isEligible) {
+      setErrorMessage('A review link can only be generated for a paid and delivered order.');
+      return;
+    }
+
+    const orderNumber = getOrderNumber(order);
+    const confirmed = window.confirm(
+      `Generate a guest product-review link for order ${orderNumber}?\n\nIf a review link was generated for this order before, generating a new one will invalidate the previous link.`
+    );
+    if (!confirmed) return;
+
+    setCreatingReviewLinks((current) => ({ ...current, [order.id]: true }));
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    try {
+      const { data, error } = await supabase.rpc(
+        'store_admin_create_review_link',
+        { p_order_id: order.id }
+      );
+
+      if (error) throw error;
+
+      const token = typeof data === 'string' ? data.trim() : '';
+      if (!/^[a-f0-9]{64}$/i.test(token)) {
+        throw new Error('The server did not return a valid review token. No link was displayed.');
+      }
+
+      const url = `${window.location.origin}/store/review/${token}`;
+      setReviewLinkData({ orderNumber, url });
+      setSuccessMessage(`Guest review link generated for order ${orderNumber}.`);
+    } catch (error) {
+      console.error('Error generating guest review link:', error);
+      setErrorMessage(`Could not generate review link: ${rpcMessage(error)}`);
+    } finally {
+      setCreatingReviewLinks((current) => ({ ...current, [order.id]: false }));
+    }
+  };
+
+  const copyGuestReviewLink = async () => {
+    if (!reviewLinkData?.url) return;
+
+    try {
+      await navigator.clipboard.writeText(reviewLinkData.url);
+      setSuccessMessage('Review link copied. Send it only to the customer for this order.');
+    } catch (error) {
+      console.error('Could not copy guest review link:', error);
+      setErrorMessage('Could not copy automatically. Select and copy the review link from the box.');
     }
   };
 
@@ -1956,6 +2018,102 @@ export default function StoreOrders() {
           }
         }
 
+        .valuedam-review-modal-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 18px;
+          background: rgba(17, 24, 39, .62);
+        }
+
+        .valuedam-review-modal {
+          width: 100%;
+          max-width: 560px;
+          padding: 22px;
+          border-radius: 15px;
+          background: #fff;
+          box-shadow: 0 20px 60px rgba(0, 0, 0, .25);
+        }
+
+        .valuedam-review-modal-heading {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 12px;
+        }
+
+        .valuedam-review-modal-heading h2 {
+          margin: 0;
+          font-size: 19px;
+          font-weight: 850;
+        }
+
+        .valuedam-review-modal-close {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 34px;
+          height: 34px;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          background: #fff;
+          cursor: pointer;
+        }
+
+        .valuedam-review-modal-help {
+          margin: 12px 0;
+          color: #4b5563;
+          font-size: 13px;
+          line-height: 1.55;
+        }
+
+        .valuedam-review-link-field {
+          display: block;
+          width: 100%;
+          min-height: 86px;
+          padding: 12px;
+          border: 1px solid #d1d5db;
+          border-radius: 9px;
+          background: #f9fafb;
+          color: #111827;
+          font: inherit;
+          font-size: 12px;
+          overflow-wrap: anywhere;
+          resize: vertical;
+        }
+
+        .valuedam-review-modal-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 9px;
+          margin-top: 13px;
+        }
+
+        .valuedam-review-modal-actions button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-height: 40px;
+          padding: 9px 13px;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          background: #fff;
+          color: #111827;
+          font: inherit;
+          font-size: 12px;
+          font-weight: 750;
+          cursor: pointer;
+        }
+
+        .valuedam-review-modal-actions button.primary {
+          border-color: #f5b82e;
+          background: #f5b82e;
+        }
+
         @media (max-width: 460px) {
           .valuedam-order-top {
             flex-direction: column;
@@ -2390,6 +2548,22 @@ export default function StoreOrders() {
                     {isExpanded ? 'Hide details' : 'View details'}
                   </button>
 
+                  {String(order.payment_status || '').toLowerCase() === 'paid' &&
+                    String(order.order_status || '').toLowerCase() === 'delivered' && (
+                      <button
+                        type="button"
+                        className="valuedam-order-action"
+                        onClick={() => generateGuestReviewLink(order)}
+                        disabled={Boolean(creatingReviewLinks[orderId])}
+                        title="Generate a secure guest product-review link for this completed order"
+                      >
+                        <Star size={16} />
+                        {creatingReviewLinks[orderId]
+                          ? 'Generating link…'
+                          : 'Generate review link'}
+                      </button>
+                    )}
+
                   <button
                     type="button"
                     className="valuedam-order-action valuedam-order-action-primary"
@@ -2559,6 +2733,65 @@ export default function StoreOrders() {
             );
           })}
         </section>
+      )}
+
+      {reviewLinkData && (
+        <div
+          className="valuedam-review-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setReviewLinkData(null);
+          }}
+        >
+          <section
+            className="valuedam-review-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="valuedam-review-modal-title"
+          >
+            <div className="valuedam-review-modal-heading">
+              <div>
+                <h2 id="valuedam-review-modal-title">Guest product-review link</h2>
+                <p className="valuedam-review-modal-help">
+                  Order {reviewLinkData.orderNumber}. Copy this link and send it
+                  directly to the customer who placed this order.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="valuedam-review-modal-close"
+                onClick={() => setReviewLinkData(null)}
+                aria-label="Close review link dialog"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <textarea
+              className="valuedam-review-link-field"
+              value={reviewLinkData.url}
+              readOnly
+              onFocus={(event) => event.target.select()}
+              aria-label="Guest product-review URL"
+            />
+
+            <p className="valuedam-review-modal-help">
+              This is a private bearer link. Anyone who receives it may submit
+              reviews for products in this order until it expires. Generating
+              another link for the same order invalidates this one.
+            </p>
+
+            <div className="valuedam-review-modal-actions">
+              <button type="button" className="primary" onClick={copyGuestReviewLink}>
+                <Copy size={15} />
+                Copy review link
+              </button>
+              <button type="button" onClick={() => setReviewLinkData(null)}>
+                Close
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );

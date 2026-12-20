@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -80,6 +81,7 @@ export default function Blog() {
   const [posts, setPosts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -91,9 +93,13 @@ export default function Blog() {
 
     async function loadBlog() {
       setLoading(true);
+      setLoadError('');
 
-      const [{ data: postData, error: postError }, { data: categoryData }] =
-        await Promise.all([
+      try {
+        const [
+          { data: postData, error: postError },
+          { data: categoryData, error: categoryError },
+        ] = await Promise.all([
           supabase
             .from('blog_posts')
             .select('*')
@@ -106,17 +112,31 @@ export default function Blog() {
             .order('name', { ascending: true }),
         ]);
 
-      if (!mounted) return;
+        if (!mounted) return;
 
-      if (postError) {
-        console.error('Error loading blog posts:', postError);
-        setPosts([]);
-      } else {
+        if (postError) {
+          throw postError;
+        }
+
         setPosts(postData || []);
-      }
 
-      setCategories(categoryData || []);
-      setLoading(false);
+        if (categoryError) {
+          console.error('Error loading blog categories:', categoryError);
+          setCategories([]);
+        } else {
+          setCategories(categoryData || []);
+        }
+      } catch (error) {
+        if (!mounted) return;
+
+        console.error('Error loading blog:', error);
+        setLoadError(
+          error?.message || 'Could not load blog posts.'
+        );
+        setPosts([]);
+      } finally {
+        if (mounted) setLoading(false);
+      }
     }
 
     loadBlog();
@@ -131,10 +151,10 @@ export default function Blog() {
    */
   useEffect(() => {
     const title =
-      'ValueDam Blog | Business, Technology, Money & Digital Growth';
+      'Valuedam Blog | Business, Technology, Money & Digital Growth';
 
     const description =
-      'Read practical articles on business, technology, money, digital growth, entrepreneurship, opportunities and useful ideas from ValueDam.';
+      'Read practical articles on business, technology, money, digital growth, entrepreneurship, opportunities and useful ideas from Valuedam.';
 
     const canonicalUrl = BLOG_URL;
 
@@ -144,34 +164,23 @@ export default function Blog() {
     setMetaTag(
       'name',
       'keywords',
-      'business, technology, money, entrepreneurship, digital growth, online business, opportunities, ValueDam blog'
+      'business, technology, money, entrepreneurship, digital growth, online business, opportunities, Valuedam blog'
     );
 
     setMetaTag('property', 'og:type', 'website');
     setMetaTag('property', 'og:title', title);
     setMetaTag('property', 'og:description', description);
     setMetaTag('property', 'og:url', canonicalUrl);
-    setMetaTag('property', 'og:site_name', 'ValueDam');
-    setMetaTag(
-      'property',
-      'og:image',
-      `${SITE_URL}/og-image.jpg`
-    );
+    setMetaTag('property', 'og:site_name', 'Valuedam');
+    setMetaTag('property', 'og:image', `${SITE_URL}/og-image.jpg`);
 
     setMetaTag('name', 'twitter:card', 'summary_large_image');
     setMetaTag('name', 'twitter:title', title);
     setMetaTag('name', 'twitter:description', description);
-    setMetaTag(
-      'name',
-      'twitter:image',
-      `${SITE_URL}/og-image.jpg`
-    );
+    setMetaTag('name', 'twitter:image', `${SITE_URL}/og-image.jpg`);
 
     setLinkTag('canonical', canonicalUrl);
 
-    /*
-     * Breadcrumb structured data
-     */
     const breadcrumbId = 'valuedam-blog-breadcrumb-schema';
 
     let breadcrumbScript = document.getElementById(breadcrumbId);
@@ -202,9 +211,6 @@ export default function Blog() {
       ],
     });
 
-    /*
-     * Blog / ItemList structured data
-     */
     const blogSchemaId = 'valuedam-blog-schema';
 
     let blogScript = document.getElementById(blogSchemaId);
@@ -216,26 +222,22 @@ export default function Blog() {
       document.head.appendChild(blogScript);
     }
 
-    const itemList = posts.slice(0, 20).map((post, index) => {
-      const postUrl = `${SITE_URL}/blog/${post.slug}`;
-
-      return {
-        '@type': 'ListItem',
-        position: index + 1,
-        url: postUrl,
-        name: post.title,
-      };
-    });
+    const itemList = posts.slice(0, 20).map((post, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url: `${SITE_URL}/blog/${post.slug}`,
+      name: post.title,
+    }));
 
     blogScript.textContent = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'Blog',
-      name: 'ValueDam Blog',
+      name: 'Valuedam Blog',
       description,
       url: BLOG_URL,
       publisher: {
         '@type': 'Organization',
-        name: 'ValueDam',
+        name: 'Valuedam',
         url: SITE_URL,
       },
       blogPost: {
@@ -245,11 +247,8 @@ export default function Blog() {
     });
 
     return () => {
-      const breadcrumb = document.getElementById(breadcrumbId);
-      const blogSchema = document.getElementById(blogSchemaId);
-
-      if (breadcrumb) breadcrumb.remove();
-      if (blogSchema) blogSchema.remove();
+      document.getElementById(breadcrumbId)?.remove();
+      document.getElementById(blogSchemaId)?.remove();
     };
   }, [posts]);
 
@@ -275,22 +274,19 @@ export default function Blog() {
         !query || searchableText.includes(query);
 
       const matchesCategory =
-        !selectedCategory ||
-        post.category === selectedCategory;
+        !selectedCategory || post.category === selectedCategory;
 
       const matchesTag =
-        !selectedTag ||
-        tags.some((tag) => tag === selectedTag);
+        !selectedTag || tags.some((tag) => tag === selectedTag);
 
       return matchesSearch && matchesCategory && matchesTag;
     });
   }, [posts, search, selectedCategory, selectedTag]);
 
-  const featuredPosts = useMemo(() => {
-    return filteredPosts
-      .filter((post) => post.featured)
-      .slice(0, 3);
-  }, [filteredPosts]);
+  const featuredPosts = useMemo(
+    () => filteredPosts.filter((post) => post.featured).slice(0, 3),
+    [filteredPosts]
+  );
 
   const hasActiveFilters =
     Boolean(search.trim()) ||
@@ -298,9 +294,7 @@ export default function Blog() {
     Boolean(selectedTag);
 
   const normalPosts = useMemo(() => {
-    if (hasActiveFilters) {
-      return filteredPosts;
-    }
+    if (hasActiveFilters) return filteredPosts;
 
     const featuredIds = new Set(
       featuredPosts.map((post) => post.id)
@@ -347,34 +341,40 @@ export default function Blog() {
     const tags = getPostTags(post);
 
     return (
-      <article
-        key={post.id}
-        className="blog-card"
-      >
-        {post.featured_image && (
-          <Link
-            to={`/blog/${post.slug}`}
-            className="blog-card-image-link"
-          >
+      <article key={post.id} className="blog-card">
+        <Link
+          to={`/blog/${post.slug}`}
+          className="blog-card-image-link"
+          aria-label={`Read ${post.title}`}
+        >
+          {post.featured_image ? (
             <img
               src={post.featured_image}
               alt={
                 post.image_alt ||
                 post.title ||
-                'ValueDam Blog article'
+                'Valuedam Blog article'
               }
               className="blog-card-image"
               loading="lazy"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none';
+                event.currentTarget.parentElement.classList.add(
+                  'blog-card-image-placeholder'
+                );
+              }}
             />
-          </Link>
-        )}
+          ) : (
+            <span className="blog-card-image-placeholder-label">
+              Valuedam Insights
+            </span>
+          )}
+        </Link>
 
         <div className="blog-card-body">
           <div className="blog-card-meta">
             {post.category && (
-              <span className="blog-category">
-                {post.category}
-              </span>
+              <span className="blog-category">{post.category}</span>
             )}
 
             {post.published_at && (
@@ -385,9 +385,7 @@ export default function Blog() {
           </div>
 
           {post.featured && !hasActiveFilters && (
-            <span className="featured-badge">
-              Featured
-            </span>
+            <span className="featured-badge">Featured</span>
           )}
 
           <h3 className="blog-card-title">
@@ -397,9 +395,7 @@ export default function Blog() {
           </h3>
 
           {post.excerpt && (
-            <p className="blog-card-excerpt">
-              {post.excerpt}
-            </p>
+            <p className="blog-card-excerpt">{post.excerpt}</p>
           )}
 
           {tags.length > 0 && (
@@ -409,9 +405,7 @@ export default function Blog() {
                   key={tag}
                   type="button"
                   className={`tag-button ${
-                    selectedTag === tag
-                      ? 'active'
-                      : ''
+                    selectedTag === tag ? 'active' : ''
                   }`}
                   onClick={() => handleTagChange(tag)}
                 >
@@ -442,11 +436,7 @@ export default function Blog() {
 
         .blog-hero {
           padding: 72px 20px 48px;
-          background: linear-gradient(
-            135deg,
-            #0f172a 0%,
-            #1e293b 100%
-          );
+          background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
           color: white;
         }
 
@@ -464,7 +454,7 @@ export default function Blog() {
           font-size: 13px;
           font-weight: 800;
           letter-spacing: 0.14em;
-          color: #facc15;
+          color: #f5b82e;
         }
 
         .blog-hero h1 {
@@ -570,8 +560,8 @@ export default function Blog() {
 
         .blog-card {
           overflow: hidden;
-          border: 1px solid #e2e8f0;
-          border-radius: 18px;
+          border: 1px solid #e5e8ed;
+          border-radius: 16px;
           background: white;
           box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
           transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -582,15 +572,46 @@ export default function Blog() {
           box-shadow: 0 14px 35px rgba(15, 23, 42, 0.1);
         }
 
+        /* Original-style dark article image area */
         .blog-card-image-link {
-          display: block;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          height: 170px;
+          overflow: hidden;
+          background: linear-gradient(135deg, #111827, #3a4354);
+          text-decoration: none;
         }
 
         .blog-card-image {
           width: 100%;
-          height: 220px;
+          height: 170px;
           object-fit: cover;
           display: block;
+        }
+
+        .blog-card-image-placeholder-label {
+          color: #f5b82e;
+          font-size: 24px;
+          font-weight: 800;
+          letter-spacing: 0.02em;
+          text-align: center;
+          padding: 16px;
+        }
+
+        .blog-card-image-placeholder img {
+          display: none;
+        }
+
+        .blog-load-error {
+          margin: 18px 0;
+          padding: 16px 18px;
+          border: 1px solid #fecaca;
+          border-radius: 12px;
+          background: #fff1f2;
+          color: #991b1b;
+          overflow-wrap: anywhere;
         }
 
         .blog-card-body {
@@ -760,6 +781,7 @@ export default function Blog() {
             grid-template-columns: 1fr;
           }
 
+          .blog-card-image-link,
           .blog-card-image {
             height: 210px;
           }
@@ -769,18 +791,14 @@ export default function Blog() {
       <main className="blog-page">
         <section className="blog-hero">
           <div className="blog-container blog-hero-inner">
-            <p className="blog-kicker">
-              VALUEDAM BLOG
-            </p>
+            <p className="blog-kicker">VALUEDAM BLOG</p>
 
-            <h1>
-              Insights, Ideas & Opportunities
-            </h1>
+            <h1>Insights, Ideas & Opportunities</h1>
 
             <p>
-              Practical ideas, useful information and
-              opportunities covering business, technology,
-              money, digital growth and entrepreneurship.
+              Practical ideas, useful information and opportunities
+              covering business, technology, money, digital growth
+              and entrepreneurship.
             </p>
           </div>
         </section>
@@ -803,15 +821,10 @@ export default function Blog() {
                 className="filter-select"
                 aria-label="Filter by category"
               >
-                <option value="">
-                  All Categories
-                </option>
+                <option value="">All Categories</option>
 
                 {categories.map((category) => (
-                  <option
-                    key={category.id}
-                    value={category.name}
-                  >
+                  <option key={category.id} value={category.name}>
                     {category.name}
                   </option>
                 ))}
@@ -826,16 +839,10 @@ export default function Blog() {
                 className="filter-select"
                 aria-label="Filter by tag"
               >
-                <option value="">
-                  All Tags
-                </option>
+                <option value="">All Tags</option>
 
                 {Array.from(
-                  new Set(
-                    posts.flatMap((post) =>
-                      getPostTags(post)
-                    )
-                  )
+                  new Set(posts.flatMap((post) => getPostTags(post)))
                 )
                   .sort()
                   .map((tag) => (
@@ -849,8 +856,7 @@ export default function Blog() {
             {hasActiveFilters && (
               <div className="filter-summary">
                 <p>
-                  Showing {filteredPosts.length} matching
-                  article
+                  Showing {filteredPosts.length} matching article
                   {filteredPosts.length === 1 ? '' : 's'}.
                 </p>
 
@@ -867,35 +873,28 @@ export default function Blog() {
         </section>
 
         {loading ? (
-          <div className="loading-state">
-            Loading articles...
-          </div>
+          <div className="loading-state">Loading articles...</div>
         ) : (
           <>
-            {!hasActiveFilters &&
-              featuredPosts.length > 0 && (
-                <section className="blog-section">
-                  <div className="blog-container">
-                    <div className="blog-section-header">
-                      <div>
-                        <h2>
-                          Featured Articles
-                        </h2>
-                        <p>
-                          Selected ideas and useful reads
-                          from the ValueDam Blog.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="blog-grid">
-                      {featuredPosts.map(
-                        renderPostCard
-                      )}
+            {!hasActiveFilters && featuredPosts.length > 0 && (
+              <section className="blog-section">
+                <div className="blog-container">
+                  <div className="blog-section-header">
+                    <div>
+                      <h2>Featured Articles</h2>
+                      <p>
+                        Selected ideas and useful reads from the
+                        Valuedam Blog.
+                      </p>
                     </div>
                   </div>
-                </section>
-              )}
+
+                  <div className="blog-grid">
+                    {featuredPosts.map(renderPostCard)}
+                  </div>
+                </div>
+              </section>
+            )}
 
             <section className="blog-section">
               <div className="blog-container">
@@ -910,27 +909,26 @@ export default function Blog() {
                     <p>
                       {hasActiveFilters
                         ? 'Articles matching your selected filters.'
-                        : 'Explore the latest posts from ValueDam.'}
+                        : 'Explore the latest posts from Valuedam.'}
                     </p>
                   </div>
                 </div>
 
-                {visiblePosts.length === 0 ? (
+                {loadError ? (
+                  <div className="blog-load-error" role="alert">
+                    Blog posts could not be loaded: {loadError}
+                  </div>
+                ) : visiblePosts.length === 0 ? (
                   <div className="empty-state">
-                    <h3>
-                      No articles found
-                    </h3>
+                    <h3>No articles found</h3>
 
                     <p>
-                      Try a different search term or
-                      remove your filters.
+                      Try a different search term or remove your
+                      filters.
                     </p>
 
                     {hasActiveFilters && (
-                      <button
-                        type="button"
-                        onClick={clearFilters}
-                      >
+                      <button type="button" onClick={clearFilters}>
                         Clear Filters
                       </button>
                     )}
@@ -938,13 +936,10 @@ export default function Blog() {
                 ) : (
                   <>
                     <div className="blog-grid">
-                      {visiblePosts.map(
-                        renderPostCard
-                      )}
+                      {visiblePosts.map(renderPostCard)}
                     </div>
 
-                    {visibleCount <
-                      normalPosts.length && (
+                    {visibleCount < normalPosts.length && (
                       <div className="load-more-wrap">
                         <button
                           type="button"
@@ -958,11 +953,8 @@ export default function Blog() {
 
                     <div className="blog-count">
                       Showing{' '}
-                      {Math.min(
-                        visibleCount,
-                        normalPosts.length
-                      )}{' '}
-                      of {normalPosts.length} articles
+                      {Math.min(visibleCount, normalPosts.length)} of{' '}
+                      {normalPosts.length} articles
                     </div>
                   </>
                 )}

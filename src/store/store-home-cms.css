@@ -1,0 +1,208 @@
+/* ==========================================================
+   VALUEDAM ONLINE STORE — CMS HOMEPAGE SECTIONS
+   Additive styles: keep the existing store-home.css unchanged.
+========================================================== */
+
+.vdh-store-home .vdh-cms-content-section {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(240px, .95fr);
+  align-items: center;
+  gap: clamp(20px, 3vw, 38px);
+  padding: clamp(22px, 3.2vw, 42px);
+  margin: 0 0 48px;
+  overflow: hidden;
+  border: 1px solid #ececec;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff 0%, #fffdf7 100%);
+  box-shadow: 0 8px 28px rgba(17, 24, 39, .045);
+}
+
+.vdh-store-home .vdh-cms-content-copy {
+  min-width: 0;
+}
+
+.vdh-store-home .vdh-cms-content-copy .vdh-cms-eyebrow {
+  display: inline-block;
+  margin: 0 0 11px;
+  color: #9a6b00;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.vdh-store-home .vdh-cms-content-copy h2 {
+  margin: 0 0 12px;
+  color: #111827;
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 850;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.vdh-store-home .vdh-cms-content-copy p {
+  max-width: 650px;
+  margin: 0 0 20px;
+  color: #596273;
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.vdh-store-home .vdh-cms-inline-button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 19px;
+  border: 1px solid #f5b82e;
+  border-radius: 8px;
+  background: #f5b82e;
+  color: #111827 !important;
+  font-size: 12px;
+  font-weight: 850;
+  transition: transform .2s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.vdh-store-home .vdh-cms-inline-button:hover {
+  transform: translateY(-2px);
+  background: #e8aa1e;
+  box-shadow: 0 7px 18px rgba(245, 184, 46, .22);
+}
+
+.vdh-store-home .vdh-cms-content-image {
+  display: block;
+  width: 100%;
+  max-height: 330px;
+  min-height: 190px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 12px;
+  background: #f3f4f6;
+}
+
+.vdh-store-home .vdh-cms-content-items {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 13px;
+  margin-top: 2px;
+}
+
+.vdh-store-home .vdh-cms-content-items > a,
+.vdh-store-home .vdh-cms-content-items > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px;
+  border: 1px solid #ececec;
+  border-radius: 12px;
+  background: #fff;
+  color: #172033 !important;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.vdh-store-home .vdh-cms-content-items > a:hover {
+  transform: translateY(-3px);
+  border-color: #f0ce76;
+  box-shadow: 0 9px 22px rgba(17, 24, 39, .07);
+}
+
+.vdh-store-home .vdh-cms-content-items img {
+  display: block;
+  width: 100%;
+  height: 145px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f5f5f5;
+}
+
+.vdh-store-home .vdh-cms-content-items strong {
+  color: #172033;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.vdh-store-home .vdh-cms-content-items span,
+.vdh-store-home .vdh-cms-empty {
+  color: #697386;
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.vdh-store-home .vdh-cms-product-section {
+  margin-top: 0;
+  margin-bottom: 48px;
+}
+
+.vdh-store-home .vdh-cms-product-section .vdh-cms-empty {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed #d8dee8;
+  border-radius: 10px;
+  background: #fafafa;
+}
+
+@media (max-width: 760px) {
+  .vdh-store-home .vdh-cms-content-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 20px;
+    margin-bottom: 36px;
+    border-radius: 13px;
+  }
+
+  .vdh-store-home .vdh-cms-content-copy h2 {
+    font-size: 25px;
+  }
+
+  .vdh-store-home .vdh-cms-content-copy p {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .vdh-store-home .vdh-cms-content-image {
+    min-height: 150px;
+    max-height: 230px;
+  }
+
+  .vdh-store-home .vdh-cms-content-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .vdh-store-home .vdh-cms-content-items > a,
+  .vdh-store-home .vdh-cms-content-items > div {
+    padding: 9px;
+  }
+
+  .vdh-store-home .vdh-cms-content-items img {
+    height: 105px;
+  }
+
+  .vdh-store-home .vdh-cms-content-items strong {
+    font-size: 11px;
+  }
+
+  .vdh-store-home .vdh-cms-content-items span {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .vdh-store-home .vdh-cms-content-section {
+    padding: 15px;
+  }
+
+  .vdh-store-home .vdh-cms-content-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
