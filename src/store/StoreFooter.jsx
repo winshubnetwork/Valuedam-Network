@@ -66,12 +66,7 @@ function ValuedamStoreIcon() {
       aria-hidden="true"
       focusable="false"
     >
-      <rect
-        width="64"
-        height="64"
-        rx="15"
-        fill="#f5b82e"
-      />
+      <rect width="64" height="64" rx="15" fill="#f5b82e" />
       <g
         transform="translate(10 10) scale(1.83)"
         fill="none"
@@ -311,7 +306,6 @@ export default function StoreFooter() {
           max-width: 320px;
         }
 
-        /* VALUEDAM ONLINE STORE LOGO */
         .vsf-logo {
           display: inline-flex;
           align-items: center;
@@ -336,6 +330,8 @@ export default function StoreFooter() {
           display: block;
           width: 100%;
           height: 100%;
+          max-width: 100%;
+          max-height: 100%;
         }
 
         .vsf-logo-text {
@@ -470,8 +466,15 @@ export default function StoreFooter() {
         }
 
         .vsf-promise-item svg {
+          display: block;
+          width: 21px !important;
+          height: 21px !important;
+          min-width: 21px;
+          max-width: 21px;
+          min-height: 21px;
+          max-height: 21px;
+          flex: 0 0 21px;
           color: #f5b82e;
-          flex-shrink: 0;
         }
 
         .vsf-bottom {
