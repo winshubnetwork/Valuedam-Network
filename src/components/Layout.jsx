@@ -1,7 +1,6 @@
 
 import React, { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ShoppingBag } from "lucide-react";
 import { captureAffiliateReferral } from "../store/affiliateTracking";
 
 export default function Layout() {
@@ -61,11 +60,26 @@ export default function Layout() {
       }}
     >
       <span className="brand-mark" style={brandMarkStyle}>
-        <ShoppingBag
-          size={25}
-          strokeWidth={2.2}
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 64 64"
+          width="25"
+          height="25"
           aria-hidden="true"
-        />
+        >
+          <g
+            transform="translate(10 10) scale(1.83)"
+            fill="none"
+            stroke="#111827"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M16 10a4 4 0 0 1-8 0" />
+            <path d="M3.103 6.034h17.794l1.057 14.08a2 2 0 0 1-1.995 2.15H4.041a2 2 0 0 1-1.995-2.15L3.103 6.034Z" />
+            <path d="M7 6V5a5 5 0 0 1 10 0v1" />
+          </g>
+        </svg>
       </span>
 
       <span

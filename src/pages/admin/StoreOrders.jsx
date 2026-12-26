@@ -309,6 +309,19 @@ function printOrder(order, documentType = 'receipt') {
             border-bottom: 2px solid #f5b82e;
           }
 
+          .brand-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brand-logo {
+  display: block;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+}
           .brand-name {
             margin: 0;
             font-size: 25px;
@@ -325,6 +338,52 @@ function printOrder(order, documentType = 'receipt') {
             color: #525252;
             font-size: 11px;
           }
+.store-print-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  flex-shrink: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.store-print-brand-icon {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 13px;
+  background: #f5b82e;
+}
+
+.store-print-brand-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.store-print-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.store-print-brand-text strong {
+  color: #111827;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.7px;
+}
+
+.store-print-brand-text small {
+  color: #b8860b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  margin-top: 5px;
+}
 
           .document-label {
             text-align: right;
@@ -775,23 +834,43 @@ function printOrder(order, documentType = 'receipt') {
         </div>
 
         <main class="sheet">
-          <header class="brand">
-            <div>
-              <h1 class="brand-name">Valuedam<span>.</span></h1>
-              <div class="brand-caption">
-                Connecting, Informing, and Empowering
-              </div>
-            </div>
+        <header class="brand">
+  <div class="store-print-brand">
+    <span class="store-print-brand-icon">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 64 64"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect width="64" height="64" rx="15" fill="#f5b82e" />
+        <g
+          transform="translate(10 10) scale(1.83)"
+          fill="none"
+          stroke="#111827"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M16 10a4 4 0 0 1-8 0" />
+          <path d="M3.103 6.034h17.794l1.057 14.08a2 2 0 0 1-1.995 2.15H4.041a2 2 0 0 1-1.995-2.15L3.103 6.034Z" />
+          <path d="M7 6V5a5 5 0 0 1 10 0v1" />
+        </g>
+      </svg>
+    </span>
 
-            <div class="document-label">
-              <h2>${documentTitle}</h2>
-              <p class="document-number">
-                Order: ${escapeHtml(orderNumber)}
-              </p>
-              <p>Date: ${escapeHtml(formatDate(order?.created_at))}</p>
-            </div>
-          </header>
+    <span class="store-print-brand-text">
+      <strong>Valuedam</strong>
+      <small>ONLINE STORE</small>
+    </span>
+  </div>
 
+  <div class="document-label">
+    <h2>${escapeHtml(documentTitle)}</h2>
+    <p class="document-number">Order: ${escapeHtml(orderNumber)}</p>
+    <p>Date: ${escapeHtml(formatDate(order?.created_at))}</p>
+  </div>
+</header>
           <section class="details">
             <div class="detail-box">
               <h3 class="detail-heading">Customer details</h3>

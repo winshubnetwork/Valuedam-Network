@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -86,8 +87,7 @@ export default function QuotePrint() {
 
   const calculatedSubtotal = useMemo(() => {
     return items.reduce(
-      (sum, item) =>
-        sum + Number(item.amount || 0),
+      (sum, item) => sum + Number(item.amount || 0),
       0
     );
   }, [items]);
@@ -111,17 +111,13 @@ export default function QuotePrint() {
     return (
       <div className="quote-print-loading">
         <div className="quote-print-loading-card">
-
           <div className="quote-loading-spinner" />
 
-          <h2>
-            Loading quotation…
-          </h2>
+          <h2>Loading quotation…</h2>
 
           <p>
             Please wait while the quote is prepared.
           </p>
-
         </div>
 
         <style>{`
@@ -147,7 +143,7 @@ export default function QuotePrint() {
             width: 34px;
             height: 34px;
             border: 3px solid #e5e7eb;
-            border-top-color: #111827;
+            border-top-color: #f5b82e;
             border-radius: 50%;
             margin: 0 auto 18px;
             animation: quoteSpin .8s linear infinite;
@@ -161,6 +157,7 @@ export default function QuotePrint() {
 
           .quote-print-loading-card h2 {
             margin: 0 0 8px;
+            color: #111827;
           }
 
           .quote-print-loading-card p {
@@ -175,12 +172,8 @@ export default function QuotePrint() {
   if (error || !quote) {
     return (
       <div className="quote-print-loading">
-
         <div className="quote-print-loading-card">
-
-          <h2>
-            Unable to load quote
-          </h2>
+          <h2>Unable to load quote</h2>
 
           <p>
             {error || 'The requested quote could not be found.'}
@@ -193,7 +186,6 @@ export default function QuotePrint() {
           >
             ← Back to Quotes
           </button>
-
         </div>
 
         <style>{`
@@ -207,8 +199,12 @@ export default function QuotePrint() {
             cursor: pointer;
             font-weight: 600;
           }
-        `}</style>
 
+          .quote-back-button:hover {
+            background: #f5b82e;
+            color: #111827;
+          }
+        `}</style>
       </div>
     );
   }
@@ -219,7 +215,6 @@ export default function QuotePrint() {
       {/* PRINT CONTROLS */}
 
       <div className="quote-print-toolbar no-print">
-
         <button
           type="button"
           className="quote-toolbar-button secondary"
@@ -229,7 +224,6 @@ export default function QuotePrint() {
         </button>
 
         <div className="quote-toolbar-right">
-
           <button
             type="button"
             className="quote-toolbar-button primary"
@@ -237,9 +231,7 @@ export default function QuotePrint() {
           >
             🖨 Print / Save PDF
           </button>
-
         </div>
-
       </div>
 
       {/* QUOTE DOCUMENT */}
@@ -253,43 +245,52 @@ export default function QuotePrint() {
           <div className="quote-brand">
 
             <div className="quote-logo">
-              V
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 64 64"
+                aria-label="Valuedam logo"
+                role="img"
+              >
+                <rect
+                  width="64"
+                  height="64"
+                  rx="15"
+                  fill="#f5b82e"
+                />
+
+                <g
+                  transform="translate(10 10) scale(1.83)"
+                  fill="none"
+                  stroke="#111827"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                  <path d="M3.103 6.034h17.794l1.057 14.08a2 2 0 0 1-1.995 2.15H4.041a2 2 0 0 1-1.995-2.15L3.103 6.034Z" />
+                  <path d="M7 6V5a5 5 0 0 1 10 0v1" />
+                </g>
+              </svg>
             </div>
 
-            <div>
-
-              <h1>
-                ValueDam
-              </h1>
-
-              <p>
-                NETWORK
-              </p>
-
-              <span>
-                Business & Digital Services
-              </span>
-
+            <div className="quote-brand-text">
+              <h1>Valuedam</h1>
+              <p>NETWORK</p>
+              <span>Connecting, Informing, and Empowering</span>
             </div>
 
           </div>
 
           <div className="quote-heading">
+            <span>PROFESSIONAL QUOTATION</span>
 
-            <span>
-              PROFESSIONAL QUOTATION
-            </span>
-
-            <h2>
-              {quote.quote_number}
-            </h2>
+            <h2>{quote.quote_number}</h2>
 
             <div
               className={`quote-status quote-status-${quote.status}`}
             >
               {quote.status || 'draft'}
             </div>
-
           </div>
 
         </header>
@@ -301,7 +302,6 @@ export default function QuotePrint() {
         <section className="quote-meta">
 
           <div className="quote-meta-box">
-
             <span className="quote-meta-label">
               QUOTE FOR
             </span>
@@ -311,21 +311,15 @@ export default function QuotePrint() {
             </strong>
 
             {quote.company_name && (
-              <span>
-                {quote.company_name}
-              </span>
+              <span>{quote.company_name}</span>
             )}
 
             {quote.customer_email && (
-              <span>
-                {quote.customer_email}
-              </span>
+              <span>{quote.customer_email}</span>
             )}
 
             {quote.customer_phone && (
-              <span>
-                {quote.customer_phone}
-              </span>
+              <span>{quote.customer_phone}</span>
             )}
 
             {quote.customer_whatsapp && (
@@ -333,7 +327,6 @@ export default function QuotePrint() {
                 WhatsApp: {quote.customer_whatsapp}
               </span>
             )}
-
           </div>
 
           <div className="quote-meta-box quote-meta-right">
@@ -381,9 +374,7 @@ export default function QuotePrint() {
           </h3>
 
           {quote.description && (
-            <p>
-              {quote.description}
-            </p>
+            <p>{quote.description}</p>
           )}
 
         </section>
@@ -395,62 +386,35 @@ export default function QuotePrint() {
           <table className="quote-items-table">
 
             <thead>
-
               <tr>
-
-                <th className="quote-item-number">
-                  #
-                </th>
-
-                <th>
-                  DESCRIPTION
-                </th>
-
-                <th className="quote-item-qty">
-                  QTY
-                </th>
-
-                <th className="quote-item-price">
-                  UNIT PRICE
-                </th>
-
-                <th className="quote-item-total">
-                  AMOUNT
-                </th>
-
+                <th className="quote-item-number">#</th>
+                <th>DESCRIPTION</th>
+                <th className="quote-item-qty">QTY</th>
+                <th className="quote-item-price">UNIT PRICE</th>
+                <th className="quote-item-total">AMOUNT</th>
               </tr>
-
             </thead>
 
             <tbody>
 
               {items.length === 0 ? (
-
                 <tr>
-
                   <td
                     colSpan="5"
                     className="quote-empty-items"
                   >
                     No quotation items.
                   </td>
-
                 </tr>
-
               ) : (
-
                 items.map((item, index) => (
-
                   <tr key={item.id || index}>
-
                     <td className="quote-item-number">
                       {index + 1}
                     </td>
 
                     <td>
-                      <strong>
-                        {item.description}
-                      </strong>
+                      <strong>{item.description}</strong>
                     </td>
 
                     <td className="quote-item-qty">
@@ -464,11 +428,8 @@ export default function QuotePrint() {
                     <td className="quote-item-total">
                       {money(item.amount)}
                     </td>
-
                   </tr>
-
                 ))
-
               )}
 
             </tbody>
@@ -484,35 +445,20 @@ export default function QuotePrint() {
           <div className="quote-notes-column">
 
             {quote.customer_notes && (
-
               <div className="quote-note-box">
-
-                <h4>
-                  Notes for Customer
-                </h4>
-
-                <p>
-                  {quote.customer_notes}
-                </p>
-
+                <h4>Notes for Customer</h4>
+                <p>{quote.customer_notes}</p>
               </div>
-
             )}
 
             {quote.terms && (
-
               <div className="quote-note-box">
-
-                <h4>
-                  Terms & Conditions
-                </h4>
+                <h4>Terms & Conditions</h4>
 
                 <div className="quote-terms">
                   {quote.terms}
                 </div>
-
               </div>
-
             )}
 
           </div>
@@ -520,59 +466,27 @@ export default function QuotePrint() {
           <div className="quote-summary">
 
             <div className="quote-summary-row">
-
-              <span>
-                Subtotal
-              </span>
-
-              <strong>
-                {money(subtotal)}
-              </strong>
-
+              <span>Subtotal</span>
+              <strong>{money(subtotal)}</strong>
             </div>
 
             {discount > 0 && (
-
               <div className="quote-summary-row">
-
-                <span>
-                  Discount
-                </span>
-
-                <strong>
-                  − {money(discount)}
-                </strong>
-
+                <span>Discount</span>
+                <strong>− {money(discount)}</strong>
               </div>
-
             )}
 
             {tax > 0 && (
-
               <div className="quote-summary-row">
-
-                <span>
-                  Tax / Additional Charge
-                </span>
-
-                <strong>
-                  {money(tax)}
-                </strong>
-
+                <span>Tax / Additional Charge</span>
+                <strong>{money(tax)}</strong>
               </div>
-
             )}
 
             <div className="quote-summary-total">
-
-              <span>
-                TOTAL
-              </span>
-
-              <strong>
-                {money(total)}
-              </strong>
-
+              <span>TOTAL</span>
+              <strong>{money(total)}</strong>
             </div>
 
           </div>
@@ -584,34 +498,22 @@ export default function QuotePrint() {
         <footer className="quote-footer">
 
           <div>
-
-            <strong>
-              ValueDam Network
-            </strong>
+            <strong>Valuedam Network</strong>
 
             <span>
-              Connecting businesses with practical
-              digital and business solutions.
+              Connecting, Informing, and Empowering.
             </span>
-
           </div>
 
           <div className="quote-footer-contact">
-
-            <span>
-              valuedam.com.ng
-            </span>
-
-            <span>
-              Professional Business & Digital Services
-            </span>
-
+            <span>valuedam.com.ng</span>
+            <span>Professional Business & Digital Services</span>
           </div>
 
         </footer>
 
         <div className="quote-thank-you">
-          Thank you for considering ValueDam Network.
+          Thank you for considering Valuedam Network.
         </div>
 
       </article>
@@ -633,7 +535,7 @@ export default function QuotePrint() {
             "Segoe UI",
             Arial,
             sans-serif;
-          color: #172033;
+          color: #111827;
         }
 
         .quote-print-toolbar {
@@ -660,13 +562,13 @@ export default function QuotePrint() {
 
         .quote-toolbar-button.secondary {
           background: #fff;
-          color: #172033;
+          color: #111827;
           border: 1px solid #dce2ea;
         }
 
         .quote-toolbar-button.primary {
-          background: #172033;
-          color: #fff;
+          background: #f5b82e;
+          color: #111827;
         }
 
         .quote-toolbar-button:hover {
@@ -680,8 +582,7 @@ export default function QuotePrint() {
           background: #fff;
           min-height: 1120px;
           padding: 58px 64px;
-          box-shadow:
-            0 18px 55px rgba(15, 23, 42, .10);
+          box-shadow: 0 18px 55px rgba(15, 23, 42, .10);
         }
 
         .quote-header {
@@ -700,31 +601,35 @@ export default function QuotePrint() {
         .quote-logo {
           width: 58px;
           height: 58px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: #172033;
-          color: #fff;
+          flex-shrink: 0;
+          overflow: hidden;
           border-radius: 13px;
-          font-size: 29px;
-          font-weight: 900;
         }
 
-        .quote-brand h1 {
+        .quote-logo svg {
+          display: block;
+          width: 100%;
+          height: 100%;
+        }
+
+        .quote-brand-text h1 {
           margin: 0;
           font-size: 25px;
           line-height: 1;
           letter-spacing: -.7px;
-        }
-
-        .quote-brand p {
-          margin: 3px 0 2px;
-          font-size: 10px;
-          letter-spacing: 4px;
+          color: #111827;
           font-weight: 800;
         }
 
-        .quote-brand span {
+        .quote-brand-text p {
+          margin: 4px 0 3px;
+          font-size: 10px;
+          letter-spacing: 4px;
+          font-weight: 800;
+          color: #111827;
+        }
+
+        .quote-brand-text span {
           display: block;
           color: #6b7280;
           font-size: 11px;
@@ -745,6 +650,7 @@ export default function QuotePrint() {
           margin: 7px 0 9px;
           font-size: 25px;
           letter-spacing: -.5px;
+          color: #111827;
         }
 
         .quote-status {
@@ -786,8 +692,8 @@ export default function QuotePrint() {
         }
 
         .quote-header-line {
-          height: 2px;
-          background: #172033;
+          height: 3px;
+          background: #f5b82e;
           margin: 28px 0 30px;
         }
 
@@ -808,7 +714,7 @@ export default function QuotePrint() {
         }
 
         .quote-meta-box strong {
-          color: #172033;
+          color: #111827;
           font-size: 14px;
         }
 
@@ -841,6 +747,7 @@ export default function QuotePrint() {
           margin: 0 0 8px;
           font-size: 20px;
           letter-spacing: -.3px;
+          color: #111827;
         }
 
         .quote-introduction p {
@@ -863,7 +770,7 @@ export default function QuotePrint() {
         }
 
         .quote-items-table thead {
-          background: #172033;
+          background: #111827;
           color: #fff;
         }
 
@@ -905,6 +812,7 @@ export default function QuotePrint() {
 
         .quote-item-total {
           font-weight: 800;
+          color: #111827;
         }
 
         .quote-empty-items {
@@ -928,7 +836,7 @@ export default function QuotePrint() {
         }
 
         .quote-note-box {
-          border-left: 3px solid #172033;
+          border-left: 3px solid #f5b82e;
           padding: 2px 0 2px 15px;
         }
 
@@ -937,6 +845,7 @@ export default function QuotePrint() {
           font-size: 11px;
           text-transform: uppercase;
           letter-spacing: .8px;
+          color: #111827;
         }
 
         .quote-note-box p,
@@ -964,12 +873,12 @@ export default function QuotePrint() {
         }
 
         .quote-summary-row strong {
-          color: #172033;
+          color: #111827;
           font-weight: 700;
         }
 
         .quote-summary-total {
-          border-top: 2px solid #172033;
+          border-top: 2px solid #f5b82e;
           margin-top: 10px;
           padding-top: 13px;
           display: flex;
@@ -982,11 +891,13 @@ export default function QuotePrint() {
           font-size: 11px;
           font-weight: 900;
           letter-spacing: .8px;
+          color: #111827;
         }
 
         .quote-summary-total strong {
           font-size: 20px;
           letter-spacing: -.4px;
+          color: #111827;
         }
 
         .quote-footer {
@@ -1007,7 +918,7 @@ export default function QuotePrint() {
         }
 
         .quote-footer strong {
-          color: #172033;
+          color: #111827;
           font-size: 11px;
           margin-bottom: 2px;
         }
@@ -1024,7 +935,6 @@ export default function QuotePrint() {
         }
 
         @media (max-width: 760px) {
-
           .quote-print-page {
             padding: 12px;
           }
@@ -1081,11 +991,9 @@ export default function QuotePrint() {
           .quote-toolbar-button {
             width: 100%;
           }
-
         }
 
         @media print {
-
           @page {
             size: A4;
             margin: 0;
@@ -1129,7 +1037,6 @@ export default function QuotePrint() {
           .quote-summary {
             break-inside: avoid;
           }
-
         }
 
       `}</style>
