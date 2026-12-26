@@ -5,7 +5,6 @@ import {
   Menu,
   X,
   ShoppingCart,
-  ShoppingBag,
   ChevronDown,
   UserRound,
   LogIn,
@@ -26,6 +25,36 @@ function cartCount() {
   } catch {
     return 0;
   }
+}
+
+function ValuedamStoreIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 64 64"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect
+        width="64"
+        height="64"
+        rx="15"
+        fill="#f5b82e"
+      />
+      <g
+        transform="translate(10 10) scale(1.83)"
+        fill="none"
+        stroke="#111827"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M16 10a4 4 0 0 1-8 0" />
+        <path d="M3.103 6.034h17.794l1.057 14.08a2 2 0 0 1-1.995 2.15H4.041a2 2 0 0 1-1.995-2.15L3.103 6.034Z" />
+        <path d="M7 6V5a5 5 0 0 1 10 0v1" />
+      </g>
+    </svg>
+  );
 }
 
 export default function StoreHeader() {
@@ -142,7 +171,7 @@ export default function StoreHeader() {
             aria-label="Valuedam Online Store home"
           >
             <span className="vsh-brand-icon">
-              <ShoppingBag size={27} />
+              <ValuedamStoreIcon />
             </span>
 
             <span className="vsh-brand-text">
@@ -294,14 +323,15 @@ export default function StoreHeader() {
           min-width: 48px;
           display: grid;
           place-items: center;
+          overflow: hidden;
           border-radius: 13px;
           background: #f5b82e;
-          color: #111827;
         }
 
         .vsh-brand-icon svg {
-          width: 27px;
-          height: 27px;
+          display: block;
+          width: 100%;
+          height: 100%;
         }
 
         .vsh-brand-text {

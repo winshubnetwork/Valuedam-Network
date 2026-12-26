@@ -1,3 +1,4 @@
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -24,6 +25,20 @@ const dateText = (value) => {
 
 const statusClass = (value) => String(value || 'pending').toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const orderStatus = (order) => String(order.order_status || 'pending').toLowerCase();
+
+const paymentMethodLabel = (method) => {
+  const labels = {
+    paystack_card: 'Paystack — Card',
+    paystack_bank_transfer: 'Paystack — Bank Transfer',
+    manual_bank_transfer: 'Manual Bank Transfer',
+  };
+
+  const normalized = String(method || '').trim().toLowerCase();
+
+  return labels[normalized] || (normalized
+    ? normalized.replace(/_/g, ' ')
+    : 'Not yet selected');
+};
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -66,7 +81,7 @@ export default function StoreAccount() {
       .select(`id, order_number, customer_name, customer_phone, customer_email,
         delivery_address, delivery_city, delivery_state, customer_notes,
         subtotal, delivery_fee, total, order_status, payment_status,
-        payment_reference, delivery_method, pickup_location, dispatch_company,
+        payment_method, payment_reference, delivery_method, pickup_location, dispatch_company,
         dispatch_person, dispatch_phone, tracking_reference, dispatched_at,
         delivered_at, dispatch_location_name, dispatch_location_state,
         dispatch_location_city, created_at, updated_at`)
@@ -179,6 +194,7 @@ export default function StoreAccount() {
         (orderFilter === 'cancelled' && status === 'cancelled') ||
         (orderFilter === 'paid' && String(order.payment_status || '').toLowerCase() === 'paid');
       const searchable = [order.order_number, order.id, order.payment_reference,
+        order.payment_method,
         ...(order.items || []).map((item) => item.product_name)].join(' ').toLowerCase();
       return matchesFilter && (!query || searchable.includes(query));
     });
@@ -311,7 +327,13 @@ function OrderCard({ order, expandedOrder, setExpandedOrder }) {
       <div className="vsa-order-right"><div className="vsa-order-total">{money(order.total)}</div>{canResumePayment && <Link to={`/store/checkout?resume=${encodeURIComponent(order.id)}`} className="vsa-button" style={{minHeight:36,marginTop:9,padding:'8px 11px',fontSize:11}}> <CreditCard size={14}/> Complete Payment </Link>}<button className="vsa-expand" type="button" onClick={() => setExpandedOrder(isExpanded ? null : order.id)}>{isExpanded ? 'Hide details' : 'View details'}{isExpanded ? <ChevronUp size={14}/> : <ChevronDown size={14}/>}</button></div>
     </div>
     {isExpanded && <div className="vsa-order-details"><h3>Products ordered</h3>{order.items?.length ? order.items.map((item) => <div className="vsa-item" key={item.id}><div><strong>{item.product_name}</strong><small>Quantity: {item.quantity} × {money(item.unit_price)}</small></div><strong>{money(item.line_total)}</strong></div>) : <p className="vsa-muted">No product details are available.</p>}
-      <div className="vsa-info-grid"><Info label="Payment" icon={<CreditCard size={13}/>} value={order.payment_status || 'Unpaid'}/><div className="vsa-info"><div className="vsa-info-label"><MapPin size={13}/> Delivery method</div><div className="vsa-info-value">{order.delivery_method || 'Not specified'}</div><small>{order.pickup_location || [order.delivery_address,order.delivery_city,order.delivery_state].filter(Boolean).join(', ') || 'No address available'}</small></div><div className="vsa-info"><div className="vsa-info-label"><Truck size={13}/> Dispatch information</div><div className="vsa-info-value">{order.dispatch_location_name || 'Not yet assigned'}</div><small>{[order.dispatch_location_city,order.dispatch_location_state].filter(Boolean).join(', ')}</small></div><div className="vsa-info"><div className="vsa-info-label"><ShieldCheck size={13}/> Tracking</div><div className="vsa-info-value">{order.tracking_reference || 'Tracking not yet available'}</div>{order.dispatch_company && <small>Dispatch company: {order.dispatch_company}</small>}</div></div>
+      <div className="vsa-info-grid">
+        <Info label="Payment status" icon={<CreditCard size={13}/>} value={order.payment_status || 'Unpaid'}/>
+        <Info label="Payment method" icon={<Wallet size={13}/>} value={paymentMethodLabel(order.payment_method)}/>
+        <div className="vsa-info"><div className="vsa-info-label"><MapPin size={13}/> Delivery method</div><div className="vsa-info-value">{order.delivery_method || 'Not specified'}</div><small>{order.pickup_location || [order.delivery_address,order.delivery_city,order.delivery_state].filter(Boolean).join(', ') || 'No address available'}</small></div>
+        <div className="vsa-info"><div className="vsa-info-label"><Truck size={13}/> Dispatch information</div><div className="vsa-info-value">{order.dispatch_location_name || 'Not yet assigned'}</div><small>{[order.dispatch_location_city,order.dispatch_location_state].filter(Boolean).join(', ')}</small></div>
+        <div className="vsa-info"><div className="vsa-info-label"><ShieldCheck size={13}/> Tracking</div><div className="vsa-info-value">{order.tracking_reference || 'Tracking not yet available'}</div>{order.dispatch_company && <small>Dispatch company: {order.dispatch_company}</small>}</div>
+      </div>
       {order.payment_reference && <p className="vsa-muted" style={{marginTop:12}}>Payment reference: {order.payment_reference}</p>}{order.dispatched_at && <p className="vsa-muted" style={{marginTop:13}}>Dispatched: {dateText(order.dispatched_at)}</p>}{order.delivered_at && <p className="vsa-muted">Delivered: {dateText(order.delivered_at)}</p>}
       <div style={{marginTop:16}}><strong style={{fontSize:12}}>Order summary</strong><div className="vsa-item"><span>Subtotal</span><span>{money(order.subtotal)}</span></div><div className="vsa-item"><span>Delivery fee</span><span>{money(order.delivery_fee)}</span></div><div className="vsa-item"><strong>Total</strong><strong>{money(order.total)}</strong></div></div>
     </div>}

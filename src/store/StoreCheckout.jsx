@@ -21,6 +21,7 @@ import {
   Building2,
   Home,
   Clock,
+  CreditCard,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { refreshStoredAffiliateReferral } from './affiliateTracking';
@@ -30,6 +31,7 @@ import './store.css';
 import './store-paystack-checkout.css';
 
 const CART_KEY = 'valuedam_store_cart';
+const PAYSTACK_PENDING_KEY = 'valuedam_store_paystack_pending';
 
 function readCart() {
   try {
@@ -65,6 +67,7 @@ export default function StoreCheckout() {
 
   const [settings, setSettings] = useState(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('');
 
   const [deliveryZones, setDeliveryZones] = useState([]);
   const [pickupLocations, setPickupLocations] = useState([]);
@@ -85,6 +88,7 @@ export default function StoreCheckout() {
   const [proofSubmitting, setProofSubmitting] = useState(false);
   const [proofError, setProofError] = useState('');
   const [proofSubmitted, setProofSubmitted] = useState(false);
+  const [proofTokenLoading, setProofTokenLoading] = useState(false);
 
   const [paystackSubmitting, setPaystackSubmitting] = useState(false);
   const [paystackChecking, setPaystackChecking] = useState(false);
@@ -187,8 +191,7 @@ export default function StoreCheckout() {
   }, []);
   // VALUEDAM STORE CHECKOUT CUSTOMER PREFILL END
 
-  // Resume an existing unpaid order. The customer must be signed in, and
-  // the query is scoped to their authenticated user ID.
+  // Resume an existing unpaid order.
   useEffect(() => {
     let active = true;
 
@@ -202,7 +205,9 @@ export default function StoreCheckout() {
       if (!customerSessionReady) return;
 
       if (!customerUser?.id) {
-        setResumeError('Please log in to the same customer account that placed this order, then try again.');
+        setResumeError(
+          'Please log in to the same customer account that placed this order, then try again.'
+        );
         setResumeLoading(false);
         return;
       }
@@ -216,6 +221,7 @@ export default function StoreCheckout() {
           .select(`
             id,
             order_number,
+            payment_method,
             customer_name,
             customer_phone,
             customer_email,
@@ -244,7 +250,9 @@ export default function StoreCheckout() {
         if (orderError) throw orderError;
 
         if (!data) {
-          throw new Error('This order could not be found in your account. Return to My Account and select one of your own orders.');
+          throw new Error(
+            'This order could not be found in your account. Return to My Account and select one of your own orders.'
+          );
         }
 
         if (!active) return;
@@ -259,6 +267,7 @@ export default function StoreCheckout() {
         }
       } catch (err) {
         console.error('Could not resume Valuedam order payment:', err);
+
         if (active) {
           setResumeError(
             err?.message ||
@@ -277,11 +286,87 @@ export default function StoreCheckout() {
     };
   }, [resumeOrderId, customerSessionReady, customerUser?.id]);
 
-  const hasAvailablePaymentMethod = Boolean(
-    settings?.bank_transfer_enabled ||
-    (settings?.paystack_enabled &&
-      (settings?.paystack_card_enabled || settings?.paystack_bank_transfer_enabled))
+  const paystackCardAvailable = Boolean(
+    settings?.paystack_enabled && settings?.paystack_card_enabled
   );
+
+  const paystackBankTransferAvailable = Boolean(
+    settings?.paystack_enabled &&
+      settings?.paystack_bank_transfer_enabled
+  );
+
+  const manualBankAvailable = Boolean(
+    settings?.bank_transfer_enabled &&
+      settings?.bank_name &&
+      settings?.bank_account_name &&
+      settings?.bank_account_number
+  );
+
+  const hasAvailablePaymentMethod = Boolean(
+    paystackCardAvailable ||
+      paystackBankTransferAvailable ||
+      manualBankAvailable
+  );
+
+  // Keep the selected method valid when payment settings load or change.
+  // This applies to new checkout orders only.
+  useEffect(() => {
+    if (!settings || resumeOrderId) return;
+
+    const availableMethods = [
+      ...(paystackCardAvailable ? ['paystack_card'] : []),
+      ...(paystackBankTransferAvailable ? ['paystack_bank_transfer'] : []),
+      ...(manualBankAvailable ? ['manual_bank_transfer'] : []),
+    ];
+
+    setSelectedPaymentMethod((current) =>
+      availableMethods.includes(current)
+        ? current
+        : availableMethods[0] || ''
+    );
+  }, [
+    settings,
+    resumeOrderId,
+    paystackCardAvailable,
+    paystackBankTransferAvailable,
+    manualBankAvailable,
+  ]);
+
+  // Restore the original payment method when resuming an existing order.
+  // If the saved method is no longer available, use another available method.
+  useEffect(() => {
+    if (!resumeOrderId || !settings || !order) return;
+
+    const availableMethods = [
+      ...(paystackCardAvailable ? ['paystack_card'] : []),
+      ...(paystackBankTransferAvailable
+        ? ['paystack_bank_transfer']
+        : []),
+      ...(manualBankAvailable ? ['manual_bank_transfer'] : []),
+    ];
+
+    setSelectedPaymentMethod((current) => {
+      const originalMethod = order.payment_method;
+
+      if (
+        originalMethod &&
+        availableMethods.includes(originalMethod)
+      ) {
+        return originalMethod;
+      }
+
+      return availableMethods.includes(current)
+        ? current
+        : availableMethods[0] || '';
+    });
+  }, [
+    resumeOrderId,
+    settings,
+    order?.payment_method,
+    paystackCardAvailable,
+    paystackBankTransferAvailable,
+    manualBankAvailable,
+  ]);
 
   const selectedZone = useMemo(
     () =>
@@ -329,7 +414,6 @@ export default function StoreCheckout() {
       ? null
       : estimatedSubtotal + estimatedDeliveryFee;
 
-  // Build the complete delivery address for the existing checkout RPC.
   const completeDeliveryAddress = useMemo(() => {
     if (form.delivery_method !== 'delivery') return '';
 
@@ -396,8 +480,6 @@ export default function StoreCheckout() {
 
         if (active) setSettings(normalizedSettings);
 
-        // Existing orders already have their delivery/pickup details saved.
-        // Do not require a cart or revalidate current fulfilment settings.
         if (resumeOrderId) {
           if (active) {
             setDeliveryZones([]);
@@ -453,10 +535,11 @@ export default function StoreCheckout() {
 
         if (productsError) throw productsError;
 
-        const { data: affiliateProducts, error: affiliateProductsError } = await supabase
-          .from('store_product_affiliate_details')
-          .select('product_id')
-          .in('product_id', productIds);
+        const { data: affiliateProducts, error: affiliateProductsError } =
+          await supabase
+            .from('store_product_affiliate_details')
+            .select('product_id')
+            .in('product_id', productIds);
 
         if (affiliateProductsError) throw affiliateProductsError;
 
@@ -527,7 +610,7 @@ export default function StoreCheckout() {
 
         if (uniqueOrigins.length > 1) {
           throw new Error(
-            'Your cart contains products from different dispatch locations. Please place separate orders for products from each location.'
+            'Your cart contains products from different dispatch locations. Please place separate orders for products from each dispatch location.'
           );
         }
 
@@ -688,7 +771,7 @@ export default function StoreCheckout() {
       const uploadForm = new FormData();
       uploadForm.append('token', order.payment_proof_upload_token);
       uploadForm.append('file', proofFile);
-      uploadForm.append('note', proofNote.trim());
+      uploadForm.append('customer_note', proofNote.trim());
 
       const { data, error: uploadError } = await supabase.functions.invoke(
         'store-payment-proof-upload',
@@ -733,8 +816,81 @@ export default function StoreCheckout() {
     }
   }
 
+  // Prepare secure receipt-upload authorization for an existing order.
+  async function handlePrepareExistingOrderProofUpload() {
+    setProofError('');
+    setError('');
+
+    if (!customerUser?.id) {
+      setProofError(
+        'Please log in to the customer account that placed this order.'
+      );
+      return;
+    }
+
+    if (!order?.id) {
+      setProofError(
+        'The existing order could not be identified. Please return to My Account and try again.'
+      );
+      return;
+    }
+
+    if (selectedPaymentMethod !== 'manual_bank_transfer') {
+      setProofError('Please select Manual Bank Transfer first.');
+      return;
+    }
+
+    if (orderIsCancelled || orderIsPaid) {
+      setProofError(
+        'This order is not eligible for receipt submission.'
+      );
+      return;
+    }
+
+    setProofTokenLoading(true);
+
+    try {
+      const { data, error: tokenError } = await supabase.rpc(
+        'store_issue_existing_order_proof_token',
+        {
+          p_order_id: order.id,
+        }
+      );
+
+      if (tokenError) throw tokenError;
+
+      if (!data?.success || !data?.payment_proof_upload_token) {
+        throw new Error(
+          'We could not prepare receipt upload for this order. Please try again.'
+        );
+      }
+
+      setOrder((current) => ({
+        ...current,
+        payment_method: 'manual_bank_transfer',
+        payment_proof_upload_token: data.payment_proof_upload_token,
+      }));
+
+      setProofFile(null);
+      setProofNote('');
+      setProofSubmitted(false);
+      setProofError('');
+    } catch (err) {
+      console.error(
+        'Could not prepare existing order receipt upload:',
+        err
+      );
+
+      setProofError(
+        err?.message ||
+          'We could not prepare receipt upload. Please try again or contact the store.'
+      );
+    } finally {
+      setProofTokenLoading(false);
+    }
+  }
+
   // BEGIN PAYSTACK CHECKOUT INTEGRATION
-  const PAYSTACK_PENDING_KEY = 'valuedam_store_paystack_pending';
 
   async function getFunctionErrorMessage(functionError, fallback) {
     let message = functionError?.message || fallback;
@@ -746,7 +902,7 @@ export default function StoreCheckout() {
         if (body?.error) message = body.error;
       }
     } catch {
-      // Keep the original function error when its response is not readable.
+      // Keep the original function error.
     }
 
     return message;
@@ -782,12 +938,21 @@ export default function StoreCheckout() {
     return data;
   }
 
-  async function handlePaystackPayment(channel) {
+  // Paystack is initiated only after the customer selects it at checkout.
+  async function handlePaystackPayment(channel, orderToPay = order) {
     setPaystackError('');
     setPaystackMessage('');
 
-    if (!order?.id) {
-      setPaystackError('The order ID is missing. Please contact the store.');
+    const orderId =
+      orderToPay?.id ||
+      orderToPay?.order_id ||
+      orderToPay?.order?.id ||
+      null;
+
+    if (!orderId) {
+      setPaystackError(
+        'Your order was created, but the database order ID was not returned by the order service. Do not place another order or make another payment. Please contact the store with your order reference.'
+      );
       return;
     }
 
@@ -796,7 +961,11 @@ export default function StoreCheckout() {
       return;
     }
 
-    if (!String(order.customer_email || form.customer_email || '').trim()) {
+    if (
+      !String(
+        orderToPay.customer_email || form.customer_email || ''
+      ).trim()
+    ) {
       setPaystackError(
         'Please enter your email address in the contact information before using Paystack.'
       );
@@ -808,18 +977,27 @@ export default function StoreCheckout() {
       return;
     }
 
-    if (channel === 'bank_transfer' && !settings.paystack_bank_transfer_enabled) {
+    if (
+      channel === 'bank_transfer' &&
+      !settings.paystack_bank_transfer_enabled
+    ) {
       setPaystackError('Paystack bank transfer is currently disabled.');
       return;
     }
 
-    if (String(order.payment_status || 'unpaid').toLowerCase() === 'paid') {
+    if (
+      String(orderToPay.payment_status || 'unpaid').toLowerCase() === 'paid'
+    ) {
       setPaystackMessage('This order is already marked as paid.');
       return;
     }
 
-    if (String(order.order_status || '').toLowerCase() === 'cancelled') {
-      setPaystackError('This order has been cancelled and cannot be paid.');
+    if (
+      String(orderToPay.order_status || '').toLowerCase() === 'cancelled'
+    ) {
+      setPaystackError(
+        'This order has been cancelled and cannot be paid.'
+      );
       return;
     }
 
@@ -830,8 +1008,8 @@ export default function StoreCheckout() {
         'store-paystack-initialize',
         {
           body: {
-            order_id: order.id,
-            upload_token: order.payment_proof_upload_token || '',
+            order_id: orderId,
+            upload_token: orderToPay.payment_proof_upload_token || '',
             channel,
           },
         }
@@ -853,10 +1031,11 @@ export default function StoreCheckout() {
         );
       }
 
-      // A previously successful gateway attempt is verified, never charged again.
       if (data.requires_verification === true) {
         setPaystackChecking(true);
-        setPaystackMessage('A previous successful payment was found. Verifying it securely...');
+        setPaystackMessage(
+          'A previous successful payment was found. Verifying it securely...'
+        );
 
         const verified = await verifyPaystackPayment(
           data.reference,
@@ -864,12 +1043,14 @@ export default function StoreCheckout() {
         );
 
         setOrder((current) => ({
-          ...current,
+          ...(current || orderToPay),
           payment_status: 'paid',
           payment_reference: data.reference,
         }));
+
         setPaystackMessage(
-          verified.message || 'Payment confirmed. Your order is now marked as paid.'
+          verified.message ||
+            'Payment confirmed. Your order is now marked as paid.'
         );
         return;
       }
@@ -878,19 +1059,19 @@ export default function StoreCheckout() {
         throw new Error('Paystack did not provide a checkout link.');
       }
 
-      // Keep only the minimum callback data and short-lived verification token.
-      // The receipt-upload token is deliberately not stored here.
       const callbackOrder = {
-        id: order.id,
-        order_number: order.order_number,
-        total: order.total,
-        delivery_method: order.delivery_method,
-        dispatch_location_name: order.dispatch_location_name,
-        pickup_location: order.pickup_location,
-        delivery_zone_name: order.delivery_zone_name,
-        delivery_address: order.delivery_address,
-        estimated_delivery_days: order.estimated_delivery_days,
-        delivery_fee: order.delivery_fee,
+        id: orderId,
+        order_id: orderId,
+        order_number: orderToPay.order_number,
+        total: orderToPay.total,
+        delivery_method: orderToPay.delivery_method,
+        payment_method: orderToPay.payment_method,
+        dispatch_location_name: orderToPay.dispatch_location_name,
+        pickup_location: orderToPay.pickup_location,
+        delivery_zone_name: orderToPay.delivery_zone_name,
+        delivery_address: orderToPay.delivery_address,
+        estimated_delivery_days: orderToPay.estimated_delivery_days,
+        delivery_fee: orderToPay.delivery_fee,
       };
 
       sessionStorage.setItem(
@@ -906,9 +1087,10 @@ export default function StoreCheckout() {
       window.location.assign(data.authorization_url);
     } catch (err) {
       console.error('Paystack checkout initialization failed:', err);
+
       setPaystackError(
         err?.message ||
-          'We could not start your Paystack payment. Please try again or contact the store.'
+          'We could not start your Paystack payment. Please contact the store before trying another payment.'
       );
     } finally {
       setPaystackSubmitting(false);
@@ -917,13 +1099,12 @@ export default function StoreCheckout() {
   }
 
   // Paystack returns to this same checkout route with ?payment=paystack.
-  // The server remains the authority: this page only displays paid after verify succeeds.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('payment') !== 'paystack') return;
 
     let pending = null;
+
     try {
       const saved = sessionStorage.getItem(PAYSTACK_PENDING_KEY);
       pending = saved ? JSON.parse(saved) : null;
@@ -931,7 +1112,8 @@ export default function StoreCheckout() {
       pending = null;
     }
 
-    const returnedReference = params.get('reference') || params.get('trxref');
+    const returnedReference =
+      params.get('reference') || params.get('trxref');
 
     if (
       !pending?.reference ||
@@ -942,15 +1124,27 @@ export default function StoreCheckout() {
       setPaystackError(
         'We could not match this Paystack return to a saved checkout session. Do not make another payment; contact the store with your order reference.'
       );
-      window.history.replaceState({}, document.title, window.location.pathname);
+
+      window.history.replaceState(
+        {},
+        document.title,
+        window.location.pathname
+      );
       return;
     }
 
     let active = true;
-    setOrder({ ...pending.order, payment_status: 'pending' });
+
+    setOrder({
+      ...pending.order,
+      payment_status: 'pending',
+    });
+
     setPaystackChecking(true);
     setPaystackError('');
-    setPaystackMessage('Payment returned from Paystack. Verifying the transaction...');
+    setPaystackMessage(
+      'Payment returned from Paystack. Verifying the transaction...'
+    );
 
     async function confirmReturnedPayment() {
       try {
@@ -967,20 +1161,30 @@ export default function StoreCheckout() {
           payment_status: 'paid',
           payment_reference: pending.reference,
         }));
+
         setPaystackMessage(
-          verified.message || 'Payment confirmed. Your order is now marked as paid.'
+          verified.message ||
+            'Payment confirmed. Your order is now marked as paid.'
         );
+
         sessionStorage.removeItem(PAYSTACK_PENDING_KEY);
       } catch (err) {
         if (!active) return;
+
         console.error('Paystack return verification failed:', err);
+
         setPaystackError(
           err?.message ||
             'We could not confirm this payment yet. Do not pay again. Please contact the store for assistance.'
         );
       } finally {
         if (active) setPaystackChecking(false);
-        window.history.replaceState({}, document.title, window.location.pathname);
+
+        window.history.replaceState(
+          {},
+          document.title,
+          window.location.pathname
+        );
       }
     }
 
@@ -995,9 +1199,12 @@ export default function StoreCheckout() {
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
+    setPaystackError('');
 
     if (resumeOrderId) {
-      setError('This page is for completing payment on an existing order. It cannot create another order.');
+      setError(
+        'This page is for completing payment on an existing order. It cannot create another order.'
+      );
       return;
     }
 
@@ -1030,12 +1237,7 @@ export default function StoreCheckout() {
       return;
     }
 
-    const paystackAvailable = Boolean(
-      settings.paystack_enabled &&
-      (settings.paystack_card_enabled || settings.paystack_bank_transfer_enabled)
-    );
-
-    if (!settings.bank_transfer_enabled && !paystackAvailable) {
+    if (!hasAvailablePaymentMethod) {
       setError(
         'No payment method is currently available. Please contact the store before placing your order.'
       );
@@ -1043,14 +1245,42 @@ export default function StoreCheckout() {
     }
 
     if (
-      settings.bank_transfer_enabled &&
-      (!settings.bank_name ||
-        !settings.bank_account_name ||
-        !settings.bank_account_number) &&
-      !paystackAvailable
+      selectedPaymentMethod === 'paystack_card' &&
+      !paystackCardAvailable
+    ) {
+      setError('Paystack card payment is currently unavailable.');
+      return;
+    }
+
+    if (
+      selectedPaymentMethod === 'paystack_bank_transfer' &&
+      !paystackBankTransferAvailable
+    ) {
+      setError('Paystack bank transfer is currently unavailable.');
+      return;
+    }
+
+    if (
+      selectedPaymentMethod === 'manual_bank_transfer' &&
+      !manualBankAvailable
     ) {
       setError(
-        'Manual bank transfer details are incomplete and no online payment method is available. Please contact the store.'
+        'Manual bank transfer is unavailable or the store bank details are incomplete. Please select another payment method.'
+      );
+      return;
+    }
+
+    if (!selectedPaymentMethod) {
+      setError('Please select a payment method before placing your order.');
+      return;
+    }
+
+    if (
+      selectedPaymentMethod.startsWith('paystack_') &&
+      !form.customer_email.trim()
+    ) {
+      setError(
+        'Please enter your email address before choosing a Paystack payment method.'
       );
       return;
     }
@@ -1105,10 +1335,14 @@ export default function StoreCheckout() {
         quantity: Number(item.quantity),
       }));
 
-      // Re-check affiliate status immediately before creating the order.
-      // Browser cart contents are untrusted and may have changed after page load.
-      const checkoutProductIds = [...new Set(payload.map((item) => item.product_id))];
-      const { data: affiliateProducts, error: affiliateProductsError } = await supabase
+      const checkoutProductIds = [
+        ...new Set(payload.map((item) => item.product_id)),
+      ];
+
+      const {
+        data: affiliateProducts,
+        error: affiliateProductsError,
+      } = await supabase
         .from('store_product_affiliate_details')
         .select('product_id')
         .in('product_id', checkoutProductIds);
@@ -1146,6 +1380,9 @@ export default function StoreCheckout() {
           p_items: payload,
           p_referral_id: referral?.id || null,
           p_visitor_token_hash: referral?.tokenHash || null,
+
+          // Save the payment method selected at checkout.
+          p_payment_method: selectedPaymentMethod,
         }
       );
 
@@ -1160,10 +1397,22 @@ export default function StoreCheckout() {
       localStorage.removeItem(CART_KEY);
       window.dispatchEvent(new Event('valuedam-cart-updated'));
 
-      setOrder({
+      const returnedOrderId =
+        data.id ||
+        data.order_id ||
+        data.order?.id ||
+        null;
+
+      const createdOrder = {
         ...data,
+        id: returnedOrderId,
+        order_id: returnedOrderId,
+        customer_email: form.customer_email.trim() || null,
         payment_status: 'unpaid',
-      });
+        payment_method: selectedPaymentMethod,
+      };
+
+      setOrder(createdOrder);
 
       if (!data.payment_proof_upload_token) {
         setProofError(
@@ -1175,6 +1424,15 @@ export default function StoreCheckout() {
         top: 0,
         behavior: 'smooth',
       });
+
+      // Paystack is started automatically only when it was selected at checkout.
+      if (selectedPaymentMethod === 'paystack_card') {
+        await handlePaystackPayment('card', createdOrder);
+      } else if (
+        selectedPaymentMethod === 'paystack_bank_transfer'
+      ) {
+        await handlePaystackPayment('bank_transfer', createdOrder);
+      }
     } catch (err) {
       console.error('Store checkout failed:', err);
 
@@ -1195,7 +1453,9 @@ export default function StoreCheckout() {
           <div className="store-checkout-empty">
             <LoaderCircle size={32} className="store-checkout-spinner" />
             <h1>Loading your order</h1>
-            <p>Verifying your account and retrieving the existing order...</p>
+            <p>
+              Verifying your account and retrieving the existing order...
+            </p>
           </div>
         </main>
         <StoreFooter />
@@ -1213,10 +1473,16 @@ export default function StoreCheckout() {
             <h1>Unable to open this order</h1>
             <p>{resumeError}</p>
             <div className="store-checkout-paystack-actions">
-              <Link to="/store/login" className="store-checkout-primary-button">
+              <Link
+                to="/store/login"
+                className="store-checkout-primary-button"
+              >
                 Log in
               </Link>
-              <Link to="/store/account" className="store-checkout-copy-button">
+              <Link
+                to="/store/account"
+                className="store-checkout-copy-button"
+              >
                 Back to My Account
               </Link>
             </div>
@@ -1253,6 +1519,541 @@ export default function StoreCheckout() {
   const orderIsCancelled =
     String(order?.order_status || '').toLowerCase() === 'cancelled';
 
+  const orderIsPaid =
+    String(order?.payment_status || '').toLowerCase() === 'paid';
+
+  // RESUME EXISTING ORDER: PAYMENT RECOVERY SCREEN
+  if (
+    resumeOrderId &&
+    order &&
+    !orderIsPaid &&
+    !orderIsCancelled
+  ) {
+    return (
+      <>
+        <StoreHeader />
+
+        <main className="store-checkout-page">
+          <Link to="/store/account" className="store-checkout-back">
+            <ArrowLeft size={17} />
+            Back to My Account
+          </Link>
+
+          <header className="store-checkout-header">
+            <p className="store-checkout-eyebrow">
+              VALUEDAM ONLINE STORE
+            </p>
+            <h1>Complete your payment</h1>
+            <p>
+              Continue payment for your existing order. No new order
+              will be created.
+            </p>
+          </header>
+
+          <section className="store-checkout-success">
+            <div className="store-checkout-payment-heading">
+              <ShoppingBag size={25} />
+              <div>
+                <h2>Existing order</h2>
+                <p>
+                  Your order has been retrieved from your customer account.
+                </p>
+              </div>
+            </div>
+
+            <div className="store-checkout-order-number">
+              <span>Order number / payment reference</span>
+              <strong>{order.order_number}</strong>
+              <button
+                type="button"
+                className="store-checkout-copy-button"
+                onClick={() =>
+                  copyText(order.order_number, 'Order reference')
+                }
+              >
+                <Copy size={15} />
+                {copied === 'Order reference'
+                  ? 'Copied'
+                  : 'Copy reference'}
+              </button>
+            </div>
+
+            {order.id && (
+              <div className="store-checkout-order-number">
+                <span>Internal database order ID</span>
+                <strong style={{ overflowWrap: 'anywhere' }}>
+                  {order.id}
+                </strong>
+                <button
+                  type="button"
+                  className="store-checkout-copy-button"
+                  onClick={() => copyText(order.id, 'Order ID')}
+                >
+                  <Copy size={15} />
+                  {copied === 'Order ID' ? 'Copied' : 'Copy order ID'}
+                </button>
+              </div>
+            )}
+
+            <div className="store-checkout-total">
+              <span>Outstanding order total</span>
+              <strong>{formatNaira(order.total)}</strong>
+            </div>
+
+            <div className="store-checkout-payment-panel">
+              <div className="store-checkout-payment-heading">
+                <ShieldCheck size={22} />
+                <div>
+                  <h2>Choose your payment method</h2>
+                  <p>
+                    Select an available method to complete payment for
+                    this existing order.
+                  </p>
+                </div>
+              </div>
+
+              {settingsLoading ? (
+                <p>
+                  <LoaderCircle
+                    size={17}
+                    className="store-checkout-spinner"
+                  />
+                  {' '}Loading payment methods...
+                </p>
+              ) : (
+                <div className="store-checkout-fulfilment-options">
+                  {paystackCardAvailable && (
+                    <button
+                      type="button"
+                      className={`store-checkout-payment-option ${
+                        selectedPaymentMethod === 'paystack_card'
+                          ? 'is-selected'
+                          : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedPaymentMethod('paystack_card');
+                        setPaystackError('');
+                        setPaystackMessage('');
+                        setProofError('');
+                      }}
+                      aria-pressed={
+                        selectedPaymentMethod === 'paystack_card'
+                      }
+                      disabled={
+                        paystackSubmitting || paystackChecking
+                      }
+                    >
+                      <CreditCard size={24} />
+                      <div>
+                        <strong>Paystack — Card</strong>
+                        <p>
+                          Pay securely with your debit or credit card.
+                        </p>
+                      </div>
+                      {selectedPaymentMethod === 'paystack_card' && (
+                        <CheckCircle2 size={19} />
+                      )}
+                    </button>
+                  )}
+
+                  {paystackBankTransferAvailable && (
+                    <button
+                      type="button"
+                      className={`store-checkout-payment-option ${
+                        selectedPaymentMethod ===
+                        'paystack_bank_transfer'
+                          ? 'is-selected'
+                          : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedPaymentMethod(
+                          'paystack_bank_transfer'
+                        );
+                        setPaystackError('');
+                        setPaystackMessage('');
+                        setProofError('');
+                      }}
+                      aria-pressed={
+                        selectedPaymentMethod ===
+                        'paystack_bank_transfer'
+                      }
+                      disabled={
+                        paystackSubmitting || paystackChecking
+                      }
+                    >
+                      <Wallet size={24} />
+                      <div>
+                        <strong>Paystack — Bank Transfer</strong>
+                        <p>
+                          Complete payment through Paystack's secure
+                          bank-transfer checkout.
+                        </p>
+                      </div>
+                      {selectedPaymentMethod ===
+                        'paystack_bank_transfer' && (
+                        <CheckCircle2 size={19} />
+                      )}
+                    </button>
+                  )}
+
+                  {manualBankAvailable && (
+                    <button
+                      type="button"
+                      className={`store-checkout-payment-option ${
+                        selectedPaymentMethod ===
+                        'manual_bank_transfer'
+                          ? 'is-selected'
+                          : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedPaymentMethod(
+                          'manual_bank_transfer'
+                        );
+                        setPaystackError('');
+                        setPaystackMessage('');
+                        setProofError('');
+                      }}
+                      aria-pressed={
+                        selectedPaymentMethod ===
+                        'manual_bank_transfer'
+                      }
+                      disabled={
+                        paystackSubmitting ||
+                        paystackChecking ||
+                        proofTokenLoading ||
+                        proofSubmitting
+                      }
+                    >
+                      <Building2 size={24} />
+                      <div>
+                        <strong>Manual Bank Transfer</strong>
+                        <p>
+                          Transfer directly to the Valuedam bank account.
+                        </p>
+                      </div>
+                      {selectedPaymentMethod ===
+                        'manual_bank_transfer' && (
+                        <CheckCircle2 size={19} />
+                      )}
+                    </button>
+                  )}
+
+                  {!hasAvailablePaymentMethod && (
+                    <div className="store-checkout-error" role="alert">
+                      No payment methods are currently available.
+                      Please contact the store for assistance.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {selectedPaymentMethod === 'manual_bank_transfer' &&
+                manualBankAvailable && (
+                  <div className="store-checkout-bank-preview">
+                    <h3>Manual bank transfer details</h3>
+
+                    <div className="store-checkout-bank-row">
+                      <span>Bank</span>
+                      <strong>{settings.bank_name}</strong>
+                    </div>
+
+                    <div className="store-checkout-bank-row">
+                      <span>Account name</span>
+                      <strong>{settings.bank_account_name}</strong>
+                    </div>
+
+                    <div className="store-checkout-bank-row">
+                      <span>Account number</span>
+                      <strong>{settings.bank_account_number}</strong>
+                      <button
+                        type="button"
+                        className="store-checkout-copy-button"
+                        onClick={() =>
+                          copyText(
+                            settings.bank_account_number,
+                            'Account number'
+                          )
+                        }
+                      >
+                        <Copy size={15} />
+                        {copied === 'Account number'
+                          ? 'Copied'
+                          : 'Copy'}
+                      </button>
+                    </div>
+
+                    {settings.bank_transfer_instructions && (
+                      <p className="store-checkout-bank-instructions">
+                        {settings.bank_transfer_instructions}
+                      </p>
+                    )}
+
+                    <div className="store-checkout-payment-warning">
+                      <AlertCircle size={18} />
+                      <p>
+                        Use your existing order number as the transfer
+                        narration. After making the transfer, use the
+                        button below to submit your receipt for
+                        verification. Do not create another order.
+                      </p>
+                    </div>
+
+                    {proofSubmitted ? (
+                      <div
+                        className="store-checkout-proof-success"
+                        role="status"
+                      >
+                        <CheckCircle2 size={20} />
+                        <div>
+                          <strong>Receipt submitted for review</strong>
+                          <p>
+                            Your receipt has been submitted successfully.
+                            Your order remains unpaid until Valuedam
+                            verifies the transfer. Please do not pay again.
+                          </p>
+                        </div>
+                      </div>
+                    ) : order.payment_proof_upload_token ? (
+                      <form
+                        onSubmit={handleProofSubmit}
+                        className="store-checkout-proof-form"
+                      >
+                        <h3>Upload transfer receipt</h3>
+                        <p>
+                          Select your bank-transfer receipt and submit it
+                          for payment verification.
+                        </p>
+
+                        <label className="store-checkout-field">
+                          Receipt file <span>*</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,application/pdf"
+                            onChange={(event) => {
+                              setProofFile(
+                                event.target.files?.[0] || null
+                              );
+                              setProofError('');
+                            }}
+                            required
+                            disabled={proofSubmitting}
+                          />
+                          <small>
+                            JPEG, PNG, WebP or PDF. Maximum size: 5 MB.
+                          </small>
+                        </label>
+
+                        {proofFile && (
+                          <p className="store-checkout-proof-file">
+                            <FileText size={16} />
+                            {proofFile.name} ·{' '}
+                            {(proofFile.size / (1024 * 1024)).toFixed(2)} MB
+                          </p>
+                        )}
+
+                        <label className="store-checkout-field">
+                          Note for the store <small>Optional</small>
+                          <textarea
+                            value={proofNote}
+                            onChange={(event) =>
+                              setProofNote(event.target.value)
+                            }
+                            maxLength={1000}
+                            rows={3}
+                            placeholder="For example, transfer time or sender name"
+                            disabled={proofSubmitting}
+                          />
+                        </label>
+
+                        {proofError && (
+                          <div
+                            className="store-checkout-error"
+                            role="alert"
+                          >
+                            {proofError}
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          className="store-checkout-primary-button store-checkout-submit"
+                          disabled={proofSubmitting || !proofFile}
+                        >
+                          {proofSubmitting ? (
+                            <>
+                              <LoaderCircle
+                                size={18}
+                                className="store-checkout-spinner"
+                              />
+                              Uploading receipt...
+                            </>
+                          ) : (
+                            <>
+                              <Upload size={18} />
+                              Submit receipt for review
+                            </>
+                          )}
+                        </button>
+
+                        <p className="store-checkout-secure-note">
+                          <ShieldCheck size={16} />
+                          Your receipt is stored privately and is only for
+                          payment verification.
+                        </p>
+                      </form>
+                    ) : (
+                      <div>
+                        {proofError && (
+                          <div
+                            className="store-checkout-error"
+                            role="alert"
+                          >
+                            {proofError}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          className="store-checkout-primary-button store-checkout-submit"
+                          onClick={handlePrepareExistingOrderProofUpload}
+                          disabled={
+                            proofTokenLoading ||
+                            proofSubmitting ||
+                            !customerUser?.id ||
+                            orderIsPaid ||
+                            orderIsCancelled
+                          }
+                        >
+                          {proofTokenLoading ? (
+                            <>
+                              <LoaderCircle
+                                size={18}
+                                className="store-checkout-spinner"
+                              />
+                              Preparing receipt upload...
+                            </>
+                          ) : (
+                            <>
+                              <Upload size={18} />
+                              Confirm Payment &amp; Upload Receipt
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {selectedPaymentMethod?.startsWith('paystack_') && (
+                <div className="store-checkout-bank-preview">
+                  <ShieldCheck size={18} />
+                  <p>
+                    You will be redirected to Paystack to pay for this
+                    existing order. The order will only be marked as paid
+                    after the payment is securely verified.
+                  </p>
+                </div>
+              )}
+
+              {settings?.paystack_enabled &&
+                settings?.paystack_mode === 'test' && (
+                  <p className="store-checkout-summary-note">
+                    Paystack is currently in test mode. Test transactions
+                    will not collect real money.
+                  </p>
+                )}
+
+              {paystackError && (
+                <div className="store-checkout-error" role="alert">
+                  {paystackError}
+                  <p>
+                    Your existing order has not been replaced. Do not
+                    create another order or make another payment until
+                    you have checked the payment status.
+                  </p>
+                </div>
+              )}
+
+              {paystackMessage && (
+                <div
+                  className="store-checkout-proof-success"
+                  role="status"
+                >
+                  <CheckCircle2 size={20} />
+                  <p>{paystackMessage}</p>
+                </div>
+              )}
+
+              {paystackChecking && (
+                <p
+                  className="store-checkout-secure-note"
+                  role="status"
+                >
+                  <LoaderCircle
+                    size={16}
+                    className="store-checkout-spinner"
+                  />
+                  {' '}Verifying payment securely. Please do not pay again.
+                </p>
+              )}
+
+              {selectedPaymentMethod?.startsWith('paystack_') && (
+                <button
+                  type="button"
+                  className="store-checkout-primary-button store-checkout-submit"
+                  disabled={
+                    settingsLoading ||
+                    paystackSubmitting ||
+                    paystackChecking
+                  }
+                  onClick={() => {
+                    const channel =
+                      selectedPaymentMethod === 'paystack_card'
+                        ? 'card'
+                        : 'bank_transfer';
+
+                    void handlePaystackPayment(channel, {
+                      ...order,
+                      payment_method: selectedPaymentMethod,
+                    });
+                  }}
+                >
+                  {paystackSubmitting ? (
+                    <>
+                      <LoaderCircle
+                        size={18}
+                        className="store-checkout-spinner"
+                      />
+                      Connecting to Paystack...
+                    </>
+                  ) : paystackChecking ? (
+                    'Verifying payment...'
+                  ) : (
+                    <>
+                      Continue to Paystack
+                      {' · '}
+                      {formatNaira(order.total)}
+                    </>
+                  )}
+                </button>
+              )}
+
+              <Link
+                to="/store/account"
+                className="store-checkout-copy-button"
+              >
+                Back to My Account
+              </Link>
+            </div>
+          </section>
+        </main>
+
+        <StoreFooter />
+      </>
+    );
+  }
+
+  // ORDINARY ORDER CONFIRMATION SCREEN
   if (order) {
     return (
       <>
@@ -1264,15 +2065,23 @@ export default function StoreCheckout() {
             </div>
 
             <p className="store-checkout-eyebrow">ORDER RECEIVED</p>
-            <h1>{order.payment_status === 'paid' ? 'Payment confirmed!' : 'Thank you for your order!'}</h1>
+
+            <h1>
+              {order.payment_status === 'paid'
+                ? 'Payment confirmed!'
+                : 'Thank you for your order!'}
+            </h1>
+
             <p>
               {order.payment_status === 'paid'
                 ? 'Your payment has been verified successfully. Your order is now marked as paid.'
                 : orderIsCancelled
                   ? 'This order has been cancelled. Payment is disabled for cancelled orders.'
                   : resumeOrderId
-                    ? 'You are completing payment for an existing order. No new order will be created.'
-                    : 'Your order has been created. Choose a secure Paystack option below, or use manual bank transfer. Your order remains unpaid until payment is verified.'}
+                    ? 'You are viewing an existing order. No new order has been created.'
+                    : order.payment_method === 'manual_bank_transfer'
+                      ? 'Your order has been created. Complete your manual bank transfer using the account details below, then submit your receipt for verification.'
+                      : 'Your order has been created and your selected Paystack payment is being processed. Your order remains unpaid until payment is verified.'}
             </p>
 
             <div className="store-checkout-order-number">
@@ -1286,14 +2095,69 @@ export default function StoreCheckout() {
                 }
               >
                 <Copy size={15} />
-                {copied === 'Order reference' ? 'Copied' : 'Copy reference'}
+                {copied === 'Order reference'
+                  ? 'Copied'
+                  : 'Copy reference'}
               </button>
             </div>
+
+            {order.id && (
+              <div className="store-checkout-order-number">
+                <span>Internal database order ID</span>
+                <strong style={{ overflowWrap: 'anywhere' }}>
+                  {order.id}
+                </strong>
+                <button
+                  type="button"
+                  className="store-checkout-copy-button"
+                  onClick={() => copyText(order.id, 'Order ID')}
+                >
+                  <Copy size={15} />
+                  {copied === 'Order ID' ? 'Copied' : 'Copy order ID'}
+                </button>
+              </div>
+            )}
 
             <div className="store-checkout-total">
               <span>Order total</span>
               <strong>{formatNaira(order.total)}</strong>
             </div>
+
+            {paystackError &&
+              order.payment_method !== 'manual_bank_transfer' && (
+                <div className="store-checkout-error" role="alert">
+                  {paystackError}
+                  <p>
+                    Please do not place another order or make another
+                    payment. Keep your order reference when contacting
+                    the store.
+                  </p>
+                </div>
+              )}
+
+            {paystackMessage && (
+              <div
+                className="store-checkout-proof-success"
+                role="status"
+              >
+                <CheckCircle2 size={20} />
+                <p>{paystackMessage}</p>
+              </div>
+            )}
+
+            {paystackChecking && (
+              <p
+                className="store-checkout-secure-note"
+                role="status"
+              >
+                <LoaderCircle
+                  size={16}
+                  className="store-checkout-spinner"
+                />
+                Checking payment status securely. Please do not refresh
+                or pay again.
+              </p>
+            )}
 
             <div className="store-checkout-payment-panel">
               <div className="store-checkout-payment-heading">
@@ -1319,14 +2183,17 @@ export default function StoreCheckout() {
               <div className="store-checkout-bank-row">
                 <span>Fulfilment method</span>
                 <strong>
-                  {order.delivery_method === 'pickup' ? 'Pickup' : 'Delivery'}
+                  {order.delivery_method === 'pickup'
+                    ? 'Pickup'
+                    : 'Delivery'}
                 </strong>
               </div>
 
               <div className="store-checkout-bank-row">
                 <span>Dispatch origin</span>
                 <strong>
-                  {order.dispatch_location_name || 'See your order details'}
+                  {order.dispatch_location_name ||
+                    'See your order details'}
                 </strong>
               </div>
 
@@ -1334,7 +2201,8 @@ export default function StoreCheckout() {
                 <div className="store-checkout-bank-row">
                   <span>Pickup location</span>
                   <strong>
-                    {order.pickup_location || 'See your order details'}
+                    {order.pickup_location ||
+                      'See your order details'}
                   </strong>
                 </div>
               ) : (
@@ -1342,14 +2210,17 @@ export default function StoreCheckout() {
                   <div className="store-checkout-bank-row">
                     <span>Delivery state</span>
                     <strong>
-                      {selectedZone?.state || order.delivery_state || order.delivery_zone_name || 'Selected state'}
+                      {order.delivery_state ||
+                        order.delivery_zone_name ||
+                        'Selected state'}
                     </strong>
                   </div>
 
                   <div className="store-checkout-bank-row">
                     <span>Full delivery address</span>
                     <strong>
-                      {order.delivery_address || completeDeliveryAddress}
+                      {order.delivery_address ||
+                        completeDeliveryAddress}
                     </strong>
                   </div>
 
@@ -1370,243 +2241,211 @@ export default function StoreCheckout() {
               </div>
             </div>
 
-            {order.payment_status !== 'paid' && !orderIsCancelled && settings?.paystack_enabled && (
-              <section className="store-checkout-payment-panel">
-                <div className="store-checkout-payment-heading">
-                  <ShieldCheck size={22} />
-                  <div>
-                    <h2>Pay securely with Paystack</h2>
+            {/* MANUAL BANK DETAILS: ONLY FOR MANUAL BANK TRANSFER */}
+            {order.payment_status !== 'paid' &&
+              !orderIsCancelled &&
+              order.payment_method === 'manual_bank_transfer' &&
+              manualBankAvailable && (
+                <div className="store-checkout-payment-panel">
+                  <div className="store-checkout-payment-heading">
+                    <Wallet size={22} />
+                    <div>
+                      <h2>Manual bank transfer details</h2>
+                      <p>
+                        Use your order number as the transfer narration.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="store-checkout-bank-row">
+                    <span>Bank</span>
+                    <strong>{settings.bank_name}</strong>
+                  </div>
+
+                  <div className="store-checkout-bank-row">
+                    <span>Account name</span>
+                    <strong>{settings.bank_account_name}</strong>
+                  </div>
+
+                  <div className="store-checkout-bank-row">
+                    <span>Account number</span>
+                    <strong>{settings.bank_account_number}</strong>
+                    <button
+                      type="button"
+                      className="store-checkout-copy-button"
+                      aria-label="Copy bank account number"
+                      onClick={() =>
+                        copyText(
+                          settings.bank_account_number,
+                          'Account number'
+                        )
+                      }
+                    >
+                      <Copy size={15} />
+                      {copied === 'Account number'
+                        ? 'Copied!'
+                        : 'Copy'}
+                    </button>
+                  </div>
+
+                  {settings.bank_transfer_instructions && (
+                    <p className="store-checkout-bank-instructions">
+                      {settings.bank_transfer_instructions}
+                    </p>
+                  )}
+
+                  <div className="store-checkout-payment-warning">
+                    <AlertCircle size={18} />
                     <p>
-                      {settings.paystack_mode === 'test'
-                        ? 'Paystack is currently in test mode. Test transactions will not collect real money.'
-                        : 'Choose your preferred secure online payment method.'}
+                      Keep your transfer receipt. Do not make a second
+                      payment for the same order. Your order is not marked
+                      paid until the store verifies your transfer.
                     </p>
                   </div>
                 </div>
-
-                {paystackMessage && (
-                  <div className="store-checkout-proof-success" role="status">
-                    <CheckCircle2 size={20} />
-                    <p>{paystackMessage}</p>
-                  </div>
-                )}
-
-                {paystackError && (
-                  <div className="store-checkout-error" role="alert">
-                    {paystackError}
-                  </div>
-                )}
-
-                <div className="store-checkout-paystack-actions">
-                  {settings.paystack_card_enabled && (
-                    <button
-                      type="button"
-                      className="store-checkout-primary-button store-checkout-submit"
-                      onClick={() => handlePaystackPayment('card')}
-                      disabled={paystackSubmitting || paystackChecking}
-                    >
-                      {paystackSubmitting && !paystackChecking ? (
-                        <><LoaderCircle size={18} className="store-checkout-spinner" /> Preparing payment...</>
-                      ) : (
-                        'Pay by card'
-                      )}
-                    </button>
-                  )}
-
-                  {settings.paystack_bank_transfer_enabled && (
-                    <button
-                      type="button"
-                      className="store-checkout-primary-button store-checkout-submit"
-                      onClick={() => handlePaystackPayment('bank_transfer')}
-                      disabled={paystackSubmitting || paystackChecking}
-                    >
-                      {paystackSubmitting && !paystackChecking ? (
-                        <><LoaderCircle size={18} className="store-checkout-spinner" /> Preparing payment...</>
-                      ) : (
-                        'Pay by bank transfer'
-                      )}
-                    </button>
-                  )}
-                </div>
-
-                {paystackChecking && (
-                  <p className="store-checkout-secure-note" role="status">
-                    <LoaderCircle size={16} className="store-checkout-spinner" />
-                    Checking payment status securely. Please do not refresh or pay again.
-                  </p>
-                )}
-
-                <p className="store-checkout-secure-note">
-                  <ShieldCheck size={16} />
-                  Your order is marked paid only after the server verifies the transaction with Paystack.
-                </p>
-              </section>
-            )}
-
-            {order.payment_status !== 'paid' && !orderIsCancelled && settings?.bank_transfer_enabled && settings?.bank_name && settings?.bank_account_name && settings?.bank_account_number && (
-            <div className="store-checkout-payment-panel">
-              <div className="store-checkout-payment-heading">
-                <Wallet size={22} />
-                <div>
-                  <h2>Bank transfer details</h2>
-                  <p>Use your order number as the transfer narration.</p>
-                </div>
-              </div>
-
-              <div className="store-checkout-bank-row">
-                <span>Bank</span>
-                <strong>{settings?.bank_name}</strong>
-              </div>
-
-              <div className="store-checkout-bank-row">
-                <span>Account name</span>
-                <strong>{settings?.bank_account_name}</strong>
-              </div>
-
-              <div className="store-checkout-bank-row">
-                <span>Account number</span>
-                <strong>{settings?.bank_account_number}</strong>
-                <button
-                  type="button"
-                  className="store-checkout-copy-button"
-                  aria-label="Copy bank account number"
-                  onClick={() =>
-                    copyText(
-                      settings.bank_account_number,
-                      'Account number'
-                    )
-                  }
-                >
-                  <Copy size={15} />
-                  {copied === 'Account number' ? 'Copied!' : 'Copy'}
-                </button>
-              </div>
-
-              {settings?.bank_transfer_instructions && (
-                <p className="store-checkout-bank-instructions">
-                  {settings.bank_transfer_instructions}
-                </p>
               )}
 
-              <div className="store-checkout-payment-warning">
-                <AlertCircle size={18} />
-                <p>
-                  Keep your transfer receipt. Do not make a second payment
-                  for the same order. Your order is not marked paid until
-                  the store verifies your transfer.
-                </p>
-              </div>
-            </div>
-            )}
-
-            {order.payment_status !== 'paid' && !orderIsCancelled && !resumeOrderId && settings?.bank_transfer_enabled && settings?.bank_name && settings?.bank_account_name && settings?.bank_account_number && (
-            <section className="store-checkout-payment-panel store-checkout-proof-panel">
-              <div className="store-checkout-payment-heading">
-                <FileText size={22} />
-                <div>
-                  <h2>Upload transfer receipt</h2>
-                  <p>
-                    Submit your proof of payment for the store to review.
-                  </p>
-                </div>
-              </div>
-
-              {proofSubmitted ? (
-                <div className="store-checkout-proof-success" role="status">
-                  <CheckCircle2 size={20} />
-                  <div>
-                    <strong>Receipt submitted for review</strong>
-                    <p>
-                      Your order is still unpaid until an administrator verifies
-                      the transfer. Please do not pay again for this order.
-                    </p>
+            {/* RECEIPT UPLOAD: ONLY FOR NORMAL NEW ORDERS */}
+            {order.payment_status !== 'paid' &&
+              !orderIsCancelled &&
+              order.payment_method === 'manual_bank_transfer' &&
+              !resumeOrderId &&
+              manualBankAvailable && (
+                <section className="store-checkout-payment-panel store-checkout-proof-panel">
+                  <div className="store-checkout-payment-heading">
+                    <FileText size={22} />
+                    <div>
+                      <h2>Upload transfer receipt</h2>
+                      <p>
+                        Submit your proof of payment for the store to review.
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ) : order.payment_proof_upload_token && !resumeOrderId ? (
-                <form
-                  onSubmit={handleProofSubmit}
-                  className="store-checkout-proof-form"
-                >
-                  <label className="store-checkout-field">
-                    Receipt file <span>*</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,application/pdf"
-                      onChange={(event) => {
-                        setProofFile(event.target.files?.[0] || null);
-                        setProofError('');
-                      }}
-                      required
-                      disabled={proofSubmitting}
-                    />
-                    <small>JPEG, PNG, WebP or PDF. Maximum size: 5 MB.</small>
-                  </label>
 
-                  {proofFile && (
-                    <p className="store-checkout-proof-file">
-                      <FileText size={16} />
-                      {proofFile.name} · {(proofFile.size / (1024 * 1024)).toFixed(2)} MB
-                    </p>
-                  )}
+                  {proofSubmitted ? (
+                    <div
+                      className="store-checkout-proof-success"
+                      role="status"
+                    >
+                      <CheckCircle2 size={20} />
+                      <div>
+                        <strong>Receipt submitted for review</strong>
+                        <p>
+                          Your order is still unpaid until an administrator
+                          verifies the transfer. Please do not pay again
+                          for this order.
+                        </p>
+                      </div>
+                    </div>
+                  ) : order.payment_proof_upload_token ? (
+                    <form
+                      onSubmit={handleProofSubmit}
+                      className="store-checkout-proof-form"
+                    >
+                      <label className="store-checkout-field">
+                        Receipt file <span>*</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          onChange={(event) => {
+                            setProofFile(
+                              event.target.files?.[0] || null
+                            );
+                            setProofError('');
+                          }}
+                          required
+                          disabled={proofSubmitting}
+                        />
+                        <small>
+                          JPEG, PNG, WebP or PDF. Maximum size: 5 MB.
+                        </small>
+                      </label>
 
-                  <label className="store-checkout-field">
-                    Note for the store <small>Optional</small>
-                    <textarea
-                      value={proofNote}
-                      onChange={(event) => setProofNote(event.target.value)}
-                      maxLength={1000}
-                      rows={3}
-                      placeholder="For example, transfer time or sender name"
-                      disabled={proofSubmitting}
-                    />
-                  </label>
+                      {proofFile && (
+                        <p className="store-checkout-proof-file">
+                          <FileText size={16} />
+                          {proofFile.name} ·{' '}
+                          {(proofFile.size / (1024 * 1024)).toFixed(2)} MB
+                        </p>
+                      )}
 
-                  {proofError && (
-                    <div className="store-checkout-error" role="alert">
-                      {proofError}
+                      <label className="store-checkout-field">
+                        Note for the store <small>Optional</small>
+                        <textarea
+                          value={proofNote}
+                          onChange={(event) =>
+                            setProofNote(event.target.value)
+                          }
+                          maxLength={1000}
+                          rows={3}
+                          placeholder="For example, transfer time or sender name"
+                          disabled={proofSubmitting}
+                        />
+                      </label>
+
+                      {proofError && (
+                        <div
+                          className="store-checkout-error"
+                          role="alert"
+                        >
+                          {proofError}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        className="store-checkout-primary-button store-checkout-submit"
+                        disabled={proofSubmitting || !proofFile}
+                      >
+                        {proofSubmitting ? (
+                          <>
+                            <LoaderCircle
+                              size={18}
+                              className="store-checkout-spinner"
+                            />
+                            Uploading receipt...
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={18} />
+                            Submit receipt for review
+                          </>
+                        )}
+                      </button>
+
+                      <p className="store-checkout-secure-note">
+                        <ShieldCheck size={16} />
+                        Your receipt is stored privately and is only for
+                        payment verification.
+                      </p>
+                    </form>
+                  ) : (
+                    <div
+                      className="store-checkout-error"
+                      role="alert"
+                    >
+                      {proofError ||
+                        'Receipt upload authorization is unavailable for this order. Please contact the store with your order reference.'}
                     </div>
                   )}
-
-                  <button
-                    type="submit"
-                    className="store-checkout-primary-button store-checkout-submit"
-                    disabled={proofSubmitting || !proofFile}
-                  >
-                    {proofSubmitting ? (
-                      <>
-                        <LoaderCircle size={18} className="store-checkout-spinner" />
-                        Uploading receipt...
-                      </>
-                    ) : (
-                      <>
-                        <Upload size={18} />
-                        Submit receipt for review
-                      </>
-                    )}
-                  </button>
-
-                  <p className="store-checkout-secure-note">
-                    <ShieldCheck size={16} />
-                    Your receipt is stored privately and is only for payment verification.
-                  </p>
-                </form>
-              ) : (
-                <div className="store-checkout-error" role="alert">
-                  {proofError ||
-                    'Receipt upload authorization is unavailable for this order. Please contact the store with your order reference.'}
-                </div>
+                </section>
               )}
-            </section>
-            )}
 
             {orderIsCancelled && (
-              <div className="store-checkout-error" role="status">
-                This order is cancelled. Please contact the store if you believe this is a mistake.
+              <div
+                className="store-checkout-error"
+                role="status"
+              >
+                This order is cancelled. Please contact the store if you
+                believe this is a mistake.
               </div>
             )}
 
             {resumeOrderId && (
-              <Link to="/store/account" className="store-checkout-copy-button">
+              <Link
+                to="/store/account"
+                className="store-checkout-copy-button"
+              >
                 Back to My Account
               </Link>
             )}
@@ -1632,7 +2471,9 @@ export default function StoreCheckout() {
           <section className="store-checkout-empty">
             <ShoppingBag size={42} />
             <h1>Your cart is empty</h1>
-            <p>Add products to your cart before proceeding to checkout.</p>
+            <p>
+              Add products to your cart before proceeding to checkout.
+            </p>
             <Link
               to="/store"
               className="store-checkout-primary-button"
@@ -1654,8 +2495,14 @@ export default function StoreCheckout() {
           <section className="store-checkout-empty">
             <AlertCircle size={42} />
             <h1>Order unavailable</h1>
-            <p>We could not load this order for payment. Please return to My Account and try again.</p>
-            <Link to="/store/account" className="store-checkout-primary-button">
+            <p>
+              We could not load this order for payment. Please return to My
+              Account and try again.
+            </p>
+            <Link
+              to="/store/account"
+              className="store-checkout-primary-button"
+            >
               Back to My Account
             </Link>
           </section>
@@ -1680,29 +2527,35 @@ export default function StoreCheckout() {
             {settings?.store_name || 'VALUEDAM ONLINE STORE'}
           </p>
           <h1>Checkout</h1>
-          <p>Enter your contact and fulfilment details to place your order.</p>
+          <p>
+            Enter your contact and fulfilment details, then choose how you
+            want to pay.
+          </p>
         </header>
 
         {/* VALUEDAM STORE CHECKOUT ACCOUNT NOTICE START */}
         {customerUser ? (
           <div className="store-checkout-bank-preview" role="status">
             <strong>
-              You're signed in as {customerUser.email || 'a Valuedam customer'}.
+              You're signed in as{' '}
+              {customerUser.email || 'a Valuedam customer'}.
             </strong>
             <p>
-              Your saved name, phone number and email have been used to prefill
-              your contact information. You can review or change those details
-              before placing your order.
+              Your saved name, phone number and email have been used to
+              prefill your contact information. You can review or change
+              those details before placing your order.
             </p>
-            <Link to="/store/account">View your customer account</Link>
+            <Link to="/store/account">
+              View your customer account
+            </Link>
           </div>
         ) : (
           <div className="store-checkout-bank-preview">
             <strong>Checking out as a guest?</strong>
             <p>
               You can place an order without an account, or{' '}
-              <Link to="/store/login">log in</Link> to use your saved customer
-              details and view account-linked orders.
+              <Link to="/store/login">log in</Link> to use your saved
+              customer details and view account-linked orders.
             </p>
           </div>
         )}
@@ -1710,7 +2563,8 @@ export default function StoreCheckout() {
 
         {!hasAvailablePaymentMethod && !settingsLoading && (
           <div className="store-checkout-error" role="alert">
-            All payment methods are currently unavailable. Please contact the store before placing an order.
+            All payment methods are currently unavailable. Please contact
+            the store before placing an order.
           </div>
         )}
 
@@ -1764,7 +2618,12 @@ export default function StoreCheckout() {
                 </label>
 
                 <label className="store-checkout-field store-checkout-field-full">
-                  Email address <small>Optional</small>
+                  Email address{' '}
+                  {selectedPaymentMethod.startsWith('paystack_') ? (
+                    <span>*</span>
+                  ) : (
+                    <small>Optional</small>
+                  )}
                   <input
                     name="customer_email"
                     type="email"
@@ -1773,7 +2632,14 @@ export default function StoreCheckout() {
                     autoComplete="email"
                     maxLength={254}
                     placeholder="you@example.com"
+                    required={selectedPaymentMethod.startsWith('paystack_')}
                   />
+                  {selectedPaymentMethod.startsWith('paystack_') && (
+                    <small>
+                      Paystack requires an email address to process your
+                      payment.
+                    </small>
+                  )}
                 </label>
               </div>
             </section>
@@ -1812,12 +2678,18 @@ export default function StoreCheckout() {
 
               <div className="store-checkout-fields">
                 <div className="store-checkout-field store-checkout-field-full">
-                  <span>Fulfilment method <span>*</span></span>
+                  <span>
+                    Fulfilment method <span>*</span>
+                  </span>
 
                   <div className="store-checkout-fulfilment-options">
                     <button
                       type="button"
-                      className={`store-checkout-payment-option ${form.delivery_method === 'delivery' ? 'is-selected' : ''}`}
+                      className={`store-checkout-payment-option ${
+                        form.delivery_method === 'delivery'
+                          ? 'is-selected'
+                          : ''
+                      }`}
                       onClick={() => changeDeliveryMethod('delivery')}
                       aria-pressed={form.delivery_method === 'delivery'}
                       disabled={fulfilmentLoading || submitting}
@@ -1825,13 +2697,19 @@ export default function StoreCheckout() {
                       <Truck size={23} />
                       <div>
                         <strong>Delivery</strong>
-                        <p>Have your order delivered to your address.</p>
+                        <p>
+                          Have your order delivered to your address.
+                        </p>
                       </div>
                     </button>
 
                     <button
                       type="button"
-                      className={`store-checkout-payment-option ${form.delivery_method === 'pickup' ? 'is-selected' : ''}`}
+                      className={`store-checkout-payment-option ${
+                        form.delivery_method === 'pickup'
+                          ? 'is-selected'
+                          : ''
+                      }`}
                       onClick={() => changeDeliveryMethod('pickup')}
                       aria-pressed={form.delivery_method === 'pickup'}
                       disabled={
@@ -1866,7 +2744,6 @@ export default function StoreCheckout() {
                   </div>
                 ) : form.delivery_method === 'delivery' ? (
                   <>
-                    {/* STATE DROPDOWN */}
                     <label className="store-checkout-field store-checkout-field-full">
                       <span className="checkout-address-label">
                         <MapPinned size={17} />
@@ -1899,12 +2776,12 @@ export default function StoreCheckout() {
 
                       {!deliveryZones.length && (
                         <small>
-                          No active delivery states are available yet. Please contact the store.
+                          No active delivery states are available yet.
+                          Please contact the store.
                         </small>
                       )}
                     </label>
 
-                    {/* ADDRESS FIELDS */}
                     {selectedZone && (
                       <>
                         <div className="checkout-address-intro store-checkout-field-full">
@@ -1912,10 +2789,12 @@ export default function StoreCheckout() {
                             <Navigation size={20} />
                           </div>
                           <div>
-                            <strong>Where should we deliver your order?</strong>
+                            <strong>
+                              Where should we deliver your order?
+                            </strong>
                             <p>
-                              Enter your correct location details. This helps
-                              our delivery team find you.
+                              Enter your correct location details. This
+                              helps our delivery team find you.
                             </p>
                           </div>
                         </div>
@@ -1988,7 +2867,6 @@ export default function StoreCheckout() {
                           />
                         </label>
 
-                        {/* DELIVERY RATE PREVIEW */}
                         <div className="store-checkout-field store-checkout-field-full">
                           <div className="checkout-fulfilment-card">
                             <div className="checkout-fulfilment-card-heading">
@@ -1997,7 +2875,9 @@ export default function StoreCheckout() {
                               </div>
                               <div>
                                 <strong>Delivery information</strong>
-                                <p>Your delivery estimate for this order</p>
+                                <p>
+                                  Your delivery estimate for this order
+                                </p>
                               </div>
                             </div>
 
@@ -2009,7 +2889,8 @@ export default function StoreCheckout() {
                             <div className="checkout-fulfilment-detail">
                               <span>Dispatch origin</span>
                               <strong>
-                                {dispatchLocation?.location_name || 'Checking...'}
+                                {dispatchLocation?.location_name ||
+                                  'Checking...'}
                               </strong>
                             </div>
 
@@ -2036,7 +2917,12 @@ export default function StoreCheckout() {
                                 <AlertCircle size={18} />
                                 <p>
                                   {deliveryRatesError ||
-                                    `Delivery pricing from ${dispatchLocation?.location_name || 'this dispatch location'} to ${selectedZone.state} has not yet been configured. You cannot place a delivery order for this destination at this time. Please choose pickup or contact the store.`}
+                                    `Delivery pricing from ${
+                                      dispatchLocation?.location_name ||
+                                      'this dispatch location'
+                                    } to ${
+                                      selectedZone.state
+                                    } has not yet been configured. You cannot place a delivery order for this destination at this time. Please choose pickup or contact the store.`}
                                 </p>
                               </div>
                             )}
@@ -2044,7 +2930,8 @@ export default function StoreCheckout() {
                             {selectedRate && (
                               <p className="checkout-fulfilment-hint">
                                 <Clock size={15} />
-                                Delivery timing is an estimate and will be confirmed by the store.
+                                Delivery timing is an estimate and will be
+                                confirmed by the store.
                               </p>
                             )}
                           </div>
@@ -2054,7 +2941,6 @@ export default function StoreCheckout() {
                   </>
                 ) : (
                   <>
-                    {/* PICKUP LOCATION DROPDOWN */}
                     <label className="store-checkout-field store-checkout-field-full">
                       <span className="checkout-address-label">
                         <Store size={17} />
@@ -2067,12 +2953,20 @@ export default function StoreCheckout() {
                         value={form.pickup_location_id}
                         onChange={updateField}
                         required
-                        disabled={!pickupLocations.length || submitting}
+                        disabled={
+                          !pickupLocations.length || submitting
+                        }
                       >
-                        <option value="">Choose a pickup location</option>
+                        <option value="">
+                          Choose a pickup location
+                        </option>
                         {pickupLocations.map((location) => (
-                          <option key={location.id} value={location.id}>
-                            {location.location_name} — {location.city}, {location.state}
+                          <option
+                            key={location.id}
+                            value={location.id}
+                          >
+                            {location.location_name} — {location.city},{' '}
+                            {location.state}
                           </option>
                         ))}
                       </select>
@@ -2083,12 +2977,12 @@ export default function StoreCheckout() {
 
                       {!pickupLocations.length && (
                         <small>
-                          No approved pickup locations are currently available.
+                          No approved pickup locations are currently
+                          available.
                         </small>
                       )}
                     </label>
 
-                    {/* PICKUP LOCATION DETAILS */}
                     {selectedPickupLocation && (
                       <div className="store-checkout-field store-checkout-field-full">
                         <div className="checkout-fulfilment-card checkout-pickup-card">
@@ -2115,7 +3009,8 @@ export default function StoreCheckout() {
                                 {selectedPickupLocation.address}
                               </strong>
                               <p>
-                                {selectedPickupLocation.city}, {selectedPickupLocation.state}
+                                {selectedPickupLocation.city},{' '}
+                                {selectedPickupLocation.state}
                               </p>
                             </div>
                           </div>
@@ -2125,7 +3020,9 @@ export default function StoreCheckout() {
                               <AlertCircle size={17} />
                               <div>
                                 <strong>Pickup instructions</strong>
-                                <p>{selectedPickupLocation.instructions}</p>
+                                <p>
+                                  {selectedPickupLocation.instructions}
+                                </p>
                               </div>
                             </div>
                           )}
@@ -2155,31 +3052,147 @@ export default function StoreCheckout() {
               </div>
             </section>
 
-            {/* PAYMENT */}
+            {/* PAYMENT METHOD SELECTION */}
             <section className="store-checkout-section">
               <div className="store-checkout-section-heading">
                 <span className="store-checkout-step">3</span>
                 <div>
                   <h2>Payment method</h2>
-                  <p>Select how you will pay for this order.</p>
-                </div>
-              </div>
-
-              <div className="store-checkout-payment-option">
-                <Wallet size={23} />
-                <div>
-                  <strong>Bank transfer</strong>
                   <p>
-                    Transfer after placing your order. The order will
-                    remain unpaid until payment is verified.
+                    Select how you want to pay before placing your order.
                   </p>
                 </div>
               </div>
 
-              {settings?.bank_transfer_enabled &&
-                settings?.bank_name &&
-                settings?.bank_account_name &&
-                settings?.bank_account_number && (
+              {settingsLoading ? (
+                <div className="store-checkout-bank-preview">
+                  <LoaderCircle
+                    size={17}
+                    className="store-checkout-spinner"
+                  />
+                  {' '}Loading available payment methods...
+                </div>
+              ) : !hasAvailablePaymentMethod ? (
+                <div className="store-checkout-error" role="alert">
+                  No payment methods are currently available. Please contact
+                  the store.
+                </div>
+              ) : (
+                <div className="store-checkout-fulfilment-options">
+                  {paystackCardAvailable && (
+                    <button
+                      type="button"
+                      className={`store-checkout-payment-option ${
+                        selectedPaymentMethod === 'paystack_card'
+                          ? 'is-selected'
+                          : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedPaymentMethod('paystack_card');
+                        setError('');
+                      }}
+                      aria-pressed={
+                        selectedPaymentMethod === 'paystack_card'
+                      }
+                      disabled={submitting || paystackSubmitting}
+                    >
+                      <CreditCard size={24} />
+                      <div>
+                        <strong>Paystack — Card</strong>
+                        <p>
+                          Pay securely with your debit or credit card.
+                          You will be redirected to Paystack after placing
+                          your order.
+                        </p>
+                      </div>
+                      {selectedPaymentMethod === 'paystack_card' && (
+                        <CheckCircle2 size={19} />
+                      )}
+                    </button>
+                  )}
+
+                  {paystackBankTransferAvailable && (
+                    <button
+                      type="button"
+                      className={`store-checkout-payment-option ${
+                        selectedPaymentMethod ===
+                        'paystack_bank_transfer'
+                          ? 'is-selected'
+                          : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedPaymentMethod(
+                          'paystack_bank_transfer'
+                        );
+                        setError('');
+                      }}
+                      aria-pressed={
+                        selectedPaymentMethod ===
+                        'paystack_bank_transfer'
+                      }
+                      disabled={submitting || paystackSubmitting}
+                    >
+                      <Wallet size={24} />
+                      <div>
+                        <strong>Paystack — Bank Transfer</strong>
+                        <p>
+                          Pay through Paystack's secure bank-transfer
+                          checkout. You will be redirected after placing
+                          your order.
+                        </p>
+                      </div>
+                      {selectedPaymentMethod ===
+                        'paystack_bank_transfer' && (
+                        <CheckCircle2 size={19} />
+                      )}
+                    </button>
+                  )}
+
+                  {manualBankAvailable && (
+                    <button
+                      type="button"
+                      className={`store-checkout-payment-option ${
+                        selectedPaymentMethod === 'manual_bank_transfer'
+                          ? 'is-selected'
+                          : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedPaymentMethod('manual_bank_transfer');
+                        setError('');
+                      }}
+                      aria-pressed={selectedPaymentMethod === 'manual_bank_transfer'}
+                      disabled={submitting || paystackSubmitting}
+                    >
+                      <Building2 size={24} />
+                      <div>
+                        <strong>Manual Bank Transfer</strong>
+                        <p>
+                          Place your order first, then transfer to the
+                          Valuedam bank account and upload your receipt
+                          for verification.
+                        </p>
+                      </div>
+                      {selectedPaymentMethod ===
+                        'manual_bank_transfer' && (
+                        <CheckCircle2 size={19} />
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {settings?.paystack_enabled &&
+                settings?.paystack_mode === 'test' &&
+                (paystackCardAvailable ||
+                  paystackBankTransferAvailable) && (
+                  <p className="store-checkout-summary-note">
+                    Paystack is currently in test mode. Test transactions
+                    will not collect real money.
+                  </p>
+                )}
+
+              {selectedPaymentMethod === 'manual_bank_transfer' &&
+                manualBankAvailable && (
                   <div className="store-checkout-bank-preview">
                     <p>
                       <strong>{settings.bank_name}</strong>
@@ -2204,22 +3217,41 @@ export default function StoreCheckout() {
                         }
                       >
                         <Copy size={15} />
-                        {copied === 'Account number' ? 'Copied!' : 'Copy account'}
+                        {copied === 'Account number'
+                          ? 'Copied!'
+                          : 'Copy account'}
                       </button>
                     </div>
 
                     {copied === 'Account number' && (
-                      <p className="store-checkout-copy-feedback" role="status">
+                      <p
+                        className="store-checkout-copy-feedback"
+                        role="status"
+                      >
                         <CheckCircle2 size={15} />
-                        Account number copied. You can paste it into your banking app.
+                        Account number copied. You can paste it into your
+                        banking app.
                       </p>
                     )}
 
                     <p className="store-checkout-summary-note">
                       Your order reference will be displayed after checkout.
+                      Use that reference as your transfer narration.
                     </p>
                   </div>
                 )}
+
+              {selectedPaymentMethod.startsWith('paystack_') && (
+                <div className="store-checkout-bank-preview">
+                  <ShieldCheck size={18} />
+                  <p>
+                    Your order will be created first, and Valuedam will
+                    automatically open the selected Paystack payment
+                    checkout. Your order will only be marked as paid after
+                    Paystack payment verification.
+                  </p>
+                </div>
+              )}
             </section>
 
             {error && (
@@ -2233,9 +3265,11 @@ export default function StoreCheckout() {
               className="store-checkout-primary-button store-checkout-submit"
               disabled={
                 submitting ||
+                paystackSubmitting ||
                 settingsLoading ||
                 fulfilmentLoading ||
                 !hasAvailablePaymentMethod ||
+                !selectedPaymentMethod ||
                 Boolean(fulfilmentError) ||
                 !dispatchLocation ||
                 (form.delivery_method === 'delivery' &&
@@ -2255,15 +3289,25 @@ export default function StoreCheckout() {
                     size={18}
                     className="store-checkout-spinner"
                   />
-                  Placing your order...
+                  Creating your order...
+                </>
+              ) : paystackSubmitting ? (
+                <>
+                  <LoaderCircle
+                    size={18}
+                    className="store-checkout-spinner"
+                  />
+                  Connecting to Paystack...
                 </>
               ) : (
                 <>
-                  Place order · {
-                    estimatedTotal === null
-                      ? 'Delivery fee unavailable'
-                      : formatNaira(estimatedTotal)
-                  }
+                  {selectedPaymentMethod.startsWith('paystack_')
+                    ? 'Place order & continue to Paystack'
+                    : 'Place order'}
+                  {' · '}
+                  {estimatedTotal === null
+                    ? 'Delivery fee unavailable'
+                    : formatNaira(estimatedTotal)}
                 </>
               )}
             </button>
@@ -2352,11 +3396,12 @@ export default function StoreCheckout() {
               </p>
             )}
 
-            {form.delivery_method === 'pickup' && selectedPickupLocation && (
-              <p className="store-checkout-summary-note">
-                Pickup at {selectedPickupLocation.location_name}
-              </p>
-            )}
+            {form.delivery_method === 'pickup' &&
+              selectedPickupLocation && (
+                <p className="store-checkout-summary-note">
+                  Pickup at {selectedPickupLocation.location_name}
+                </p>
+              )}
 
             <div className="store-checkout-summary-line">
               <strong>Estimated total</strong>
