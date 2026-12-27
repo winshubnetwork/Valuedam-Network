@@ -248,7 +248,7 @@ export default function QuotePrint() {
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 64 64"
-                aria-label="Valuedam logo"
+                aria-label="Valuedam Online Store logo"
                 role="img"
               >
                 <rect
@@ -275,8 +275,7 @@ export default function QuotePrint() {
 
             <div className="quote-brand-text">
               <h1>Valuedam</h1>
-              <p>NETWORK</p>
-              <span>Connecting, Informing, and Empowering</span>
+              <p>ONLINE STORE</p>
             </div>
 
           </div>
@@ -498,22 +497,22 @@ export default function QuotePrint() {
         <footer className="quote-footer">
 
           <div>
-            <strong>Valuedam Network</strong>
+            <strong>Valuedam Online Store</strong>
 
             <span>
-              Connecting, Informing, and Empowering.
+              Your One-Stop Shop for Physical and Digital Products.
             </span>
           </div>
 
           <div className="quote-footer-contact">
             <span>valuedam.com.ng</span>
-            <span>Professional Business & Digital Services</span>
+            <span>Physical Products • Digital Products • Digital Tools</span>
           </div>
 
         </footer>
 
         <div className="quote-thank-you">
-          Thank you for considering Valuedam Network.
+          Thank you for shopping with Valuedam Online Store.
         </div>
 
       </article>
@@ -622,17 +621,11 @@ export default function QuotePrint() {
         }
 
         .quote-brand-text p {
-          margin: 4px 0 3px;
+          margin: 5px 0 0;
           font-size: 10px;
-          letter-spacing: 4px;
+          letter-spacing: 3px;
           font-weight: 800;
           color: #111827;
-        }
-
-        .quote-brand-text span {
-          display: block;
-          color: #6b7280;
-          font-size: 11px;
         }
 
         .quote-heading {
@@ -1036,6 +1029,19 @@ export default function QuotePrint() {
           .quote-note-box,
           .quote-summary {
             break-inside: avoid;
+          }
+
+          .quote-logo,
+          .quote-logo svg {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
+
+          .quote-header-line,
+          .quote-items-table thead,
+          .quote-summary-total {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
           }
         }
 

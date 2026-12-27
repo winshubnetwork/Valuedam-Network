@@ -345,8 +345,8 @@ export default function InvoicePrint() {
 
             border-radius: 12px;
 
-            background: #111827;
-            color: #fff;
+            background: transparent;
+            color: #111827;
 
             font-size: 18px;
             font-weight: 900;
@@ -377,10 +377,16 @@ export default function InvoicePrint() {
           .company-tagline {
             margin: 5px 0 0;
 
-            color: #64748b;
+            color: #b8860b;
 
             font-size: 12px;
             font-weight: 600;
+          }
+
+          .brand-mark svg {
+            display: block;
+            width: 100%;
+            height: 100%;
           }
 
           .company-contact {
@@ -1049,9 +1055,9 @@ export default function InvoicePrint() {
             }
 
             .brand-mark {
-              background: #111827 !important;
+              background: transparent !important;
 
-              color: #fff !important;
+              color: #111827 !important;
 
               -webkit-print-color-adjust: exact !important;
 
@@ -1062,7 +1068,10 @@ export default function InvoicePrint() {
               color: #111827 !important;
             }
 
-            .company-tagline,
+            .company-tagline {
+              color: #b8860b !important;
+            }
+
             .company-contact {
               color: #64748b !important;
             }
@@ -1214,17 +1223,38 @@ export default function InvoicePrint() {
               <div className="brand-lockup">
 
                 <div className="brand-mark">
-                  VD
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 64 64"
+                    aria-hidden="true"
+                    focusable="false"
+                    width="48"
+                    height="48"
+                  >
+                    <rect width="64" height="64" rx="15" fill="#f5b82e" />
+                    <g
+                      transform="translate(10 10) scale(1.83)"
+                      fill="none"
+                      stroke="#111827"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M16 10a4 4 0 0 1-8 0" />
+                      <path d="M3.103 6.034h17.794l1.057 14.08a2 2 0 0 1-1.995 2.15H4.041a2 2 0 0 1-1.995-2.15L3.103 6.034Z" />
+                      <path d="M7 6V5a5 5 0 0 1 10 0v1" />
+                    </g>
+                  </svg>
                 </div>
 
                 <div className="brand-text">
 
                   <h2 className="company-name">
-                    ValueDam Network
+                    Valuedam
                   </h2>
 
                   <p className="company-tagline">
-                    Digital Services & Business Solutions
+                    ONLINE STORE
                   </p>
 
                 </div>
@@ -1233,8 +1263,7 @@ export default function InvoicePrint() {
 
               <div className="company-contact">
 
-                Professional digital and business
-                support services.
+                Your one-stop shop for digital and physical products.
 
               </div>
 
@@ -1656,7 +1685,7 @@ export default function InvoicePrint() {
             <div className="footer-message">
 
               <strong>
-                Thank you for choosing ValueDam Network.
+                Thank you for choosing Valuedam Online Store.
               </strong>
 
               <br />
@@ -1666,10 +1695,10 @@ export default function InvoicePrint() {
               <br />
 
               <a
-                href="https://valuedam.com.ng"
+                href="https://valuedam.com.ng/store"
                 className="footer-url"
               >
-                valuedam.com.ng
+                valuedam.com.ng/store
               </a>
 
             </div>
